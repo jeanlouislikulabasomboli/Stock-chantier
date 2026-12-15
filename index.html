@@ -1,0 +1,1987 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Stokio — Gestion de stock photo</title>
+<style>
+:root{
+  --accent:#0f766e; --accent-soft:rgba(15,118,110,.12);
+  --in:#16a34a; --in-soft:rgba(22,163,74,.12);
+  --out:#ea580c; --out-soft:rgba(234,88,12,.12);
+  --danger:#dc2626; --warn:#d97706;
+  --bg:#f4f6f8; --surface:#ffffff; --surface2:#f0f2f4; --surface3:#e6e9ec;
+  --text:#1a1f24; --muted:#69737d; --border:#e2e6ea;
+  --shadow:0 1px 3px rgba(16,24,32,.08),0 4px 14px rgba(16,24,32,.06);
+  --shadow-lg:0 8px 30px rgba(16,24,32,.16);
+  --radius:14px; --radius-sm:10px;
+  --nav-h:62px; --header-h:56px;
+  --font:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',sans-serif;
+}
+html[data-theme="dark"]{
+  --accent:#2dd4bf; --accent-soft:rgba(45,212,191,.14);
+  --in:#4ade80; --in-soft:rgba(74,222,128,.13);
+  --out:#fb923c; --out-soft:rgba(251,146,60,.13);
+  --danger:#f87171; --warn:#fbbf24;
+  --bg:#0e1216; --surface:#171c22; --surface2:#1e242b; --surface3:#272e36;
+  --text:#e8edf2; --muted:#8b96a1; --border:#2a323b;
+  --shadow:0 1px 3px rgba(0,0,0,.4); --shadow-lg:0 10px 34px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:15px;line-height:1.45;overscroll-behavior-y:none}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+h1,h2,h3,h4{margin:0;font-weight:650}
+a{color:var(--accent)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:6px}
+
+/* ---------- App shell ---------- */
+#app{display:flex;flex-direction:column;min-height:100dvh;max-width:1180px;margin:0 auto}
+header#topbar{position:sticky;top:0;z-index:40;height:var(--header-h);display:flex;align-items:center;gap:10px;padding:0 14px;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+header#topbar .brand{font-weight:750;font-size:17px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+header#topbar .brand svg{width:22px;height:22px}
+header#topbar .spacer{flex:1}
+.iconbtn{width:38px;height:38px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);transition:.15s;flex:none}
+.iconbtn:hover{background:var(--surface2);color:var(--text)}
+.iconbtn svg{width:20px;height:20px}
+main#views{flex:1;padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px)}
+.view{display:none;animation:fadein .18s ease}
+.view.active{display:block}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+nav#bottomnav{position:fixed;bottom:0;left:0;right:0;z-index:45;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:flex;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);border-top:1px solid var(--border);max-width:1180px;margin:0 auto}
+nav#bottomnav .navitem{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;color:var(--muted);transition:.15s;position:relative}
+nav#bottomnav .navitem svg{width:22px;height:22px}
+nav#bottomnav .navitem.active{color:var(--accent);font-weight:600}
+nav#bottomnav .navitem.active::before{content:"";position:absolute;top:0;width:26px;height:3px;border-radius:0 0 4px 4px;background:var(--accent)}
+#fab{position:fixed;right:max(16px,calc(50vw - 574px));bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom));z-index:46;width:58px;height:58px;border-radius:19px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 45%,transparent);transition:.18s}
+#fab:active{transform:scale(.93)}
+#fab svg{width:27px;height:27px}
+
+@media(min-width:860px){
+  #app{flex-direction:row;max-width:none}
+  header#topbar{position:fixed;left:0;right:0}
+  nav#bottomnav{top:var(--header-h);bottom:auto;left:0;border-top:none;border-bottom:1px solid var(--border);height:var(--nav-h);padding-bottom:0}
+  nav#bottomnav .navitem{flex-direction:row;gap:9px;font-size:13.5px}
+  nav#bottomnav .navitem.active::before{top:auto;bottom:0;height:3px;border-radius:3px 3px 0 0}
+  #fab{bottom:auto;top:calc(var(--header-h) + var(--nav-h) + 16px)}
+  main#views{padding-top:calc(var(--header-h) + var(--nav-h) + 14px);padding-bottom:30px}
+  .view{padding:0 22px}
+  .container{max-width:1080px;margin:0 auto}
+}
+@media(max-width:859px){.view{padding:12px 13px}.container{max-width:none}}
+
+/* ---------- Components ---------- */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card+.card{margin-top:12px}
+.card .card-h{display:flex;align-items:center;gap:9px;padding:13px 15px;border-bottom:1px solid var(--border);font-weight:650;font-size:14.5px}
+.card .card-h .spacer{flex:1}
+.card .card-b{padding:14px 15px}
+.card .card-b.tight{padding:0}
+.sect-title{display:flex;align-items:center;gap:8px;margin:18px 2px 9px;font-size:12.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+.sect-title .spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 17px;border-radius:12px;font-weight:620;font-size:14px;background:var(--surface2);color:var(--text);border:1px solid var(--border);transition:.15s;white-space:nowrap}
+.btn:hover{filter:brightness(.97)}
+.btn:active{transform:scale(.97)}
+.btn svg{width:17px;height:17px}
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+html[data-theme="dark"] .btn.primary{color:#04211e}
+.btn.soft{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.btn.danger{background:var(--danger);color:#fff;border-color:transparent}
+.btn.ghost{background:transparent;border-color:var(--border)}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:10px}
+.btn.sm svg{width:15px;height:15px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;pointer-events:none}
+.input,.select,textarea.input{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--border);background:var(--surface);outline:none;transition:.15s;font-size:14.5px}
+.input:focus,.select:focus,textarea.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+textarea.input{resize:vertical;min-height:74px}
+.field{margin-bottom:13px}
+.field>label{display:block;font-size:12.5px;font-weight:640;color:var(--muted);margin-bottom:6px}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);font-size:13px;font-weight:560;color:var(--muted);transition:.15s;white-space:nowrap}
+.chip svg{width:14px;height:14px}
+.chip.on{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.tag{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:7px;font-size:11.5px;font-weight:640;background:var(--surface2);color:var(--muted)}
+.tag.in{background:var(--in-soft);color:var(--in)}
+.tag.out{background:var(--out-soft);color:var(--out)}
+.tag.accent{background:var(--accent-soft);color:var(--accent)}
+.pill-num{font-variant-numeric:tabular-nums}
+.empty{padding:38px 18px;text-align:center;color:var(--muted)}
+.empty svg{width:42px;height:42px;opacity:.4;margin-bottom:10px}
+.empty .t{font-weight:620;color:var(--text);margin-bottom:4px}
+.list-item{display:flex;align-items:center;gap:12px;padding:12px 15px;border-bottom:1px solid var(--border);transition:.12s;cursor:pointer}
+.list-item:last-child{border-bottom:none}
+.list-item:active{background:var(--surface2)}
+.list-item .li-main{flex:1;min-width:0}
+.list-item .li-title{font-weight:620;font-size:14.5px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.list-item .li-sub{font-size:12.5px;color:var(--muted);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
+.li-thumb{width:42px;height:42px;border-radius:10px;background:var(--surface2);display:flex;align-items:center;justify-content:center;color:var(--muted);flex:none;overflow:hidden}
+.li-thumb svg{width:20px;height:20px}
+.li-thumb img{width:100%;height:100%;object-fit:cover}
+.li-end{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.avatar{width:38px;height:38px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff}
+.switch{position:relative;width:44px;height:26px;flex:none}
+.switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer;z-index:1}
+.switch .tr{position:absolute;inset:0;border-radius:99px;background:var(--surface3);transition:.18s}
+.switch .tr::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch input:checked+.tr{background:var(--accent)}
+.switch input:checked+.tr::after{transform:translateX(18px)}
+.badge{min-width:19px;height:19px;border-radius:99px;background:var(--out);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.divider{height:1px;background:var(--border);margin:10px 0}
+.hint{font-size:12.5px;color:var(--muted)}
+
+/* ---------- Home ---------- */
+.hero{padding:16px 15px;display:flex;align-items:center;gap:14px}
+.hero .hx{flex:1;min-width:0}
+.hero .hgreet{font-size:13px;color:var(--muted)}
+.hero .hname{font-size:20px;font-weight:750;margin-top:1px}
+.hero .hdate{font-size:12.5px;color:var(--muted);margin-top:3px}
+.weather-mini{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 13px;border-radius:14px;background:var(--surface2);min-width:86px;cursor:pointer}
+.weather-mini .wt{font-size:19px;font-weight:750;font-variant-numeric:tabular-nums}
+.weather-mini .wd{font-size:10.5px;color:var(--muted);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;box-shadow:var(--shadow)}
+.stat .sv{font-size:21px;font-weight:750;font-variant-numeric:tabular-nums}
+.stat .sv.in{color:var(--in)} .stat .sv.out{color:var(--out)} .stat .sv.acc{color:var(--accent)}
+.stat .sl{font-size:11.5px;color:var(--muted);margin-top:2px}
+.qgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.qact{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:15px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);cursor:pointer;transition:.15s;text-align:left}
+.qact:active{transform:scale(.97)}
+.qact .qi{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.qact .qi svg{width:21px;height:21px}
+.qact .qt{font-weight:650;font-size:14px}
+.qact .qd{font-size:11.5px;color:var(--muted);margin-top:1px}
+@media(min-width:640px){.qgrid{grid-template-columns:repeat(4,1fr)}}
+
+/* ---------- Weather widget ---------- */
+.wx-scene{position:relative;height:120px;border-radius:var(--radius);overflow:hidden;background:linear-gradient(180deg,#7cc0ee,#cfe8fb);display:flex;align-items:center;justify-content:space-between;padding:0 20px;color:#123}
+html[data-theme="dark"] .wx-scene{background:linear-gradient(180deg,#1b2c44,#2c3e58);color:#eaf2fb}
+.wx-scene .wtemp{font-size:34px;font-weight:780;font-variant-numeric:tabular-nums}
+.wx-scene .wdesc{font-size:13px;font-weight:600;opacity:.85}
+.wx-scene .wzone{font-size:11.5px;opacity:.7}
+.sun{position:relative;width:52px;height:52px}
+.sun .core{position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff7c9,#ffd23f);box-shadow:0 0 24px rgba(255,210,63,.8)}
+.sun .ray{position:absolute;left:50%;top:50%;width:3px;height:66px;margin:-33px 0 0 -1.5px;background:linear-gradient(180deg,rgba(255,210,63,.9),transparent 65%);border-radius:3px;animation:spin 22s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.moon{position:relative;width:52px;height:52px}
+.moon .core{position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fdfbf2,#cfd3dd);box-shadow:0 0 20px rgba(240,240,255,.5)}
+.moon .shade{position:absolute;inset:6px;border-radius:50%;background:var(--moon-shade,#0e1216)}
+.cloud{position:relative;width:64px;height:34px}
+.cloud .puff{position:absolute;background:#fff;border-radius:50%;opacity:.92;animation:drift 6s ease-in-out infinite alternate}
+html[data-theme="dark"] .cloud .puff{background:#5a6b80}
+.cloud .puff:nth-child(1){width:30px;height:30px;left:2px;top:4px}
+.cloud .puff:nth-child(2){width:38px;height:38px;left:16px;top:-6px;animation-delay:1.2s}
+.cloud .puff:nth-child(3){width:28px;height:28px;left:36px;top:5px;animation-delay:.6s}
+@keyframes drift{to{transform:translateX(7px)}}
+.rainy{position:relative;width:64px;height:60px}
+.rainy .cloud{position:absolute;top:0}
+.rainy .drop{position:absolute;top:38px;width:2.6px;height:12px;border-radius:3px;background:#7cc0ee;animation:fall 1s linear infinite}
+html[data-theme="dark"] .rainy .drop{background:#4a90c9}
+@keyframes fall{0%{transform:translateY(0);opacity:1}100%{transform:translateY(20px);opacity:0}}
+.storm .drop{background:#ffd23f}
+
+/* ---------- Stepper (new movement) ---------- */
+.sheet{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;background:var(--bg)}
+.sheet.open{display:flex}
+.sheet .sh-head{height:var(--header-h);display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--surface);border-bottom:1px solid var(--border);flex:none}
+.sheet .sh-title{font-weight:680;font-size:15.5px;flex:1;text-align:center}
+.sheet .sh-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet .sh-foot{flex:none;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);display:flex;gap:10px}
+.steps{display:flex;gap:6px;padding:12px 16px 2px}
+.steps .st{flex:1;height:4px;border-radius:4px;background:var(--surface3);transition:.2s}
+.steps .st.on{background:var(--accent)}
+.bigchoice{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:22px 16px}
+.bigchoice .bc{display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 12px;border-radius:18px;border:2px solid var(--border);background:var(--surface);transition:.15s;font-weight:680;font-size:16px}
+.bigchoice .bc svg{width:38px;height:38px}
+.bigchoice .bc .bcd{font-size:12px;font-weight:500;color:var(--muted)}
+.bigchoice .bc.in:hover,.bigchoice .bc.in.sel{border-color:var(--in);background:var(--in-soft);color:var(--in)}
+.bigchoice .bc.out:hover,.bigchoice .bc.out.sel{border-color:var(--out);background:var(--out-soft);color:var(--out)}
+.sel-row{display:flex;align-items:center;gap:11px;padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer}
+.sel-row:last-child{border-bottom:none}
+.sel-row:active{background:var(--surface2)}
+.sel-row.sel{background:var(--accent-soft)}
+.sel-row .sr-check{width:22px;height:22px;border-radius:7px;border:2px solid var(--border);flex:none;display:flex;align-items:center;justify-content:center;color:transparent}
+.sel-row.sel .sr-check{background:var(--accent);border-color:var(--accent);color:#fff}
+.sel-row .sr-check svg{width:14px;height:14px}
+.entity-form-row{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);align-items:center}
+.item-line{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.item-line .il-info{flex:1;min-width:0}
+.item-line .il-name{font-weight:620;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-line .il-meta{font-size:11.5px;color:var(--muted)}
+.qty-box{display:flex;align-items:center;border:1px solid var(--border);border-radius:10px;overflow:hidden;flex:none}
+.qty-box button{width:34px;height:38px;font-size:19px;font-weight:700;color:var(--accent);background:var(--surface2)}
+.qty-box input{width:58px;height:38px;border:none;text-align:center;font-weight:680;font-variant-numeric:tabular-nums;background:transparent;outline:none;-moz-appearance:textfield}
+.qty-box input::-webkit-outer-spin-button,.qty-box input::-webkit-inner-spin-button{-webkit-appearance:none}
+.stepbar{display:flex;align-items:center;justify-content:space-between;padding:3px 16px 9px;font-size:12px;color:var(--muted);font-weight:620}
+
+/* ---------- Filters bar ---------- */
+.filterbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 13px;margin-bottom:12px;box-shadow:var(--shadow)}
+.filterbar .frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fsummary{font-size:12px;color:var(--muted);margin-top:9px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fsummary b{color:var(--text)}
+.linklike{color:var(--accent);font-weight:620;font-size:12.5px;display:inline-flex;align-items:center;gap:4px}
+.linklike svg{width:14px;height:14px}
+
+/* ---------- Tables ---------- */
+.tbl-wrap{overflow-x:auto;border-radius:var(--radius-sm);border:1px solid var(--border)}
+table.tbl{border-collapse:collapse;width:100%;font-size:13px;background:var(--surface)}
+table.tbl th,table.tbl td{border:1px solid var(--border);padding:7px 10px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.tbl th{background:var(--surface2);font-weight:660;font-size:12px;position:sticky;top:0}
+table.tbl th.l,table.tbl td.l{text-align:left}
+table.tbl tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--surface2) 45%,transparent)}
+table.tbl tr.total td{font-weight:740;background:var(--surface2)}
+table.tbl tr.grand td{font-weight:780;background:var(--accent-soft)}
+table.tbl .sub{color:var(--muted);font-weight:520;font-size:12px}
+table.tbl td .tag{transform:scale(.94)}
+
+/* ---------- Modal ---------- */
+.modal-bg{position:fixed;inset:0;z-index:80;background:rgba(8,12,16,.5);display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);width:100%;max-width:560px;max-height:88dvh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;animation:up .2s ease;box-shadow:var(--shadow-lg)}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.modal .m-head{display:flex;align-items:center;gap:9px;padding:15px 16px 11px;font-weight:680;font-size:15.5px}
+.modal .m-head .spacer{flex:1}
+.modal .m-body{padding:0 16px 16px;overflow-y:auto}
+@media(min-width:640px){.modal-bg{align-items:center;padding:20px}.modal{border-radius:20px}}
+
+/* ---------- Camera ---------- */
+.cam-wrap{position:fixed;inset:0;z-index:90;background:#000;display:none;flex-direction:column}
+.cam-wrap.open{display:flex}
+.cam-stage{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+video#camvideo,canvas#camcanvas{position:absolute;max-width:100%;max-height:100%;object-fit:contain}
+.cam-top{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;z-index:5;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent)}
+.cam-top .cbtn{width:40px;height:40px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.cam-top .cbtn svg{width:20px;height:20px}
+.cam-mode{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;background:rgba(0,0,0,.5);border-radius:99px;padding:3px;z-index:5;backdrop-filter:blur(6px)}
+.cam-mode button{color:#cfd6dd;font-size:12.5px;font-weight:640;padding:7px 15px;border-radius:99px;transition:.15s}
+.cam-mode button.on{background:#fff;color:#111}
+.cam-bottom{position:relative;z-index:5;padding:14px 20px calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;background:linear-gradient(0deg,rgba(0,0,0,.6),transparent)}
+.cam-bottom .cbtn{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center}
+.cam-bottom .cbtn svg{width:22px;height:22px}
+#shutter{width:70px;height:70px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.35);transition:.12s}
+#shutter:active{transform:scale(.9)}
+.cam-stamp{position:absolute;bottom:12px;left:12px;z-index:4;background:rgba(0,0,0,.55);color:#fff;padding:7px 12px;border-radius:10px;font-size:11px;line-height:1.5;backdrop-filter:blur(6px);max-width:70%}
+.cam-stamp b{font-size:12px}
+.scan-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
+.scan-flash.go{animation:flash .35s ease}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+
+/* ---------- Photo editor / collage ---------- */
+.ped-wrap{background:#101418;display:flex;flex-direction:column;height:100%}
+.ped-canvas{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
+.ped-canvas canvas{max-width:100%;max-height:100%;border-radius:6px}
+.ped-tools{display:flex;gap:6px;padding:9px 12px;overflow-x:auto;background:#171c22;flex:none}
+.ped-tools .pt{display:flex;flex-direction:column;align-items:center;gap:4px;color:#aab4be;font-size:10px;padding:7px 11px;border-radius:11px;flex:none;min-width:56px}
+.ped-tools .pt svg{width:19px;height:19px}
+.ped-tools .pt.on{background:var(--accent);color:#fff}
+.ped-actions{display:flex;gap:10px;padding:11px 14px calc(13px + env(safe-area-inset-bottom));background:#101418;flex:none}
+.collage-cell{position:relative;border-radius:10px;overflow:hidden;background:#222a33;cursor:pointer;outline:2px dashed rgba(255,255,255,.18)}
+.collage-cell img{width:100%;height:100%;object-fit:cover;display:block}
+.collage-cell .cc-tag{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:2px 7px;border-radius:6px}
+
+/* ---------- Toast ---------- */
+#toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 18px);z-index:120;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:92vw}
+.toast{background:var(--text);color:var(--bg);padding:11px 18px;border-radius:13px;font-size:13.5px;font-weight:580;box-shadow:var(--shadow-lg);animation:up .2s ease;display:flex;gap:8px;align-items:center;max-width:92vw}
+.toast.err{background:var(--danger);color:#fff}
+.toast svg{width:17px;height:17px;flex:none}
+
+/* ---------- Report column editor ---------- */
+.col-item{display:flex;align-items:center;gap:10px;padding:10px 13px;border-bottom:1px solid var(--border)}
+.col-item:last-child{border-bottom:none}
+.col-item .drag{color:var(--muted);cursor:grab;touch-action:none}
+.col-item .drag svg{width:17px;height:17px}
+.col-item .cn{flex:1;font-size:13.5px;font-weight:580}
+.dragging{opacity:.4}
+
+/* ---------- Print / PDF ---------- */
+#print-root{display:none}
+@media print{
+  body>*{display:none !important}
+  body{background:#fff;color:#111}
+  #print-root{display:block !important;padding:0}
+  @page{margin:14mm 11mm}
+}
+.print-doc{font-family:var(--font);color:#111;font-size:11px}
+.print-doc .ph{text-align:center;margin-bottom:14px;border-bottom:2.5px solid #111;padding-bottom:10px}
+.print-doc .ph h1{font-size:17px;margin:0 0 3px}
+.print-doc .ph .pd{font-size:11px;color:#444}
+.print-doc .pmeta{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px;font-size:10.5px}
+.print-doc .pmeta b{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:#555}
+.print-doc h2{font-size:13px;margin:16px 0 7px;border-left:4px solid #111;padding-left:8px}
+.print-doc table{border-collapse:collapse;width:100%;margin-bottom:6px}
+.print-doc th,.print-doc td{border:1px solid #999;padding:4px 6px;font-size:10px;text-align:right}
+.print-doc th{background:#eceff2;font-weight:700}
+.print-doc th.l,.print-doc td.l{text-align:left}
+.print-doc tr.total td{font-weight:700;background:#f2f4f6}
+.print-doc tr.grand td{font-weight:800;background:#e2e7ea}
+.print-doc .pfoot{margin-top:16px;border-top:1px solid #999;padding-top:7px;font-size:9px;color:#555;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.skeleton{background:linear-gradient(90deg,var(--surface2) 25%,var(--surface3) 50%,var(--surface2) 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:8px}
+@keyframes sk{to{background-position:-200% 0}}
+.syncdot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--muted)}
+.syncdot.ok{background:var(--in)} .syncdot.warn{background:var(--warn)}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg><span id="brandname">Stokio</span></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="btn-lang" title="FR / EN"><span style="font-size:12px;font-weight:700" id="langbadge">FR</span></button>
+    <button class="iconbtn" id="btn-theme" title="Thème"></button>
+    <button class="iconbtn" id="btn-settings"></button>
+  </header>
+  <main id="views">
+    <section class="view" id="view-home"></section>
+    <section class="view" id="view-movements"></section>
+    <section class="view" id="view-stock"></section>
+    <section class="view" id="view-reports"></section>
+    <section class="view" id="view-journal"></section>
+    <section class="view" id="view-settings"></section>
+  </main>
+  <nav id="bottomnav"></nav>
+</div>
+<button id="fab" aria-label="+"></button>
+<div id="toasts"></div>
+<div id="print-root"></div>
+<input type="file" id="file-input" accept="image/*" multiple hidden>
+<input type="file" id="import-input" accept=".json,application/json" hidden>
+<script>
+/* ================= i18n ================= */
+const I18N = {
+fr:{
+ app_tagline:"Gestion de stock photo",lang_badge:"FR",
+ nav_home:"Accueil",nav_journal:"Mouvements",nav_stock:"Stock",nav_reports:"Rapports",
+ settings:"Réglages",theme:"Thème",light:"Clair",dark:"Sombre",
+ morning:"Bonjour",afternoon:"Bon après-midi",evening:"Bonsoir",night:"Bonne nuit",
+ today:"Aujourd'hui",yesterday:"Hier",
+ wx_unavailable:"Météo indisponible",enable_gps:"Activer la localisation",
+ stat_movements_today:"Mouvements aujourd'hui",stat_units_in:"Unités entrées",stat_units_out:"Unités sorties",
+ qa_new:"Nouveau mouvement",qa_new_d:"Entrée ou sortie, avec photos",qa_scan:"Scanner",qa_scan_d:"Document, bon, étiquette",
+ qa_report:"Rapport du jour",qa_report_d:"Synthèse du jour en PDF",qa_stock:"Consulter le stock",qa_stock_d:"Articles, entités, zones",
+ recent:"Mouvements récents",see_all:"Tout voir",
+ no_movement_yet:"Aucun mouvement pour l'instant",no_movement_d:"Touchez + pour enregistrer votre premier mouvement",
+ articles:"Articles",entities:"Entités",categories:"Catégories",zones:"Zones",
+ new_article:"Nouvel article",new_entity:"Nouvelle entité",new_category:"Nouvelle catégorie",new_zone:"Nouvelle zone",
+ edit:"Modifier",delete:"Supprimer",save:"Enregistrer",cancel:"Annuler",confirm:"Confirmer",close:"Fermer",back:"Retour",next:"Suivant",done:"Terminé",add:"Ajouter",ok:"OK",yes:"Oui",no:"Non",
+ name:"Nom",code:"Code",unit:"Unité",note:"Note / observation",category:"Catégorie",zone:"Zone / emplacement",search:"Rechercher…",all:"Tous",none:"Aucune",
+ units_piece:"pièce",units_kg:"kg",units_l:"L",units_m:"m",units_m2:"m²",units_m3:"m³",units_box:"boîte",units_bag:"sac",units_carton:"carton",units_pallet:"palette",units_hour:"h",units_trip:"voyage",
+ entity_name_ph:"Ex. : Jean SARL, Dépôt central…",entity_note_ph:"Rôle, contact, remarque…",
+ article_name_ph:"Ex. : Ciment CPJ 35",article_code_ph:"Réf. / code-barres (auto si vide)",
+ zone_name_ph:"Ex. : Entrepôt A — Rayon 3",zone_entity:"Entité de rattachement (optionnel)",
+ delete_confirm:"Supprimer définitivement",delete_confirm_d:"Cette action est irréversible.",
+ stock_by_entity:"Stock par entité",no_stock:"Aucun stock enregistré",held_by:"Détenu par",units_short:"u",
+ mv_in:"Entrée",mv_out:"Sortie",mv_in_d:"Reçu de quelqu'un",mv_out_d:"Donné à quelqu'un",
+ who_gives:"Qui donne ?",who_receives:"Qui reçoit ?",main_entity:"Entité principale",counterpart:"Contrepartie",
+ main_entity_d:"L'entité dont on décrit le mouvement",counterpart_d:"L'autre extrémité du mouvement",
+ same_entity:"Lui-même (transfert interne)",pick_entity:"Choisir une entité",create_entity:"Créer rapidement :",entity_created:"Entité créée",
+ step_type:"Type",step_parties:"Parties",step_items:"Articles",step_context:"Lieu & photos",step_review:"Récapitulatif",
+ items_title:"Articles du mouvement",add_article:"Ajouter un article",qty:"Quantité",remove:"Retirer",
+ item_search_ph:"Rechercher ou créer un article…",create_article:"Créer",added:"Ajouté",no_articles:"Aucun article trouvé",
+ context_title:"Où ? Photos ? Observations ?",take_photo:"Prendre une photo",from_gallery:"Galerie",add_photo:"Photo",retake:"Reprendre",annotate:"Annoter",collage:"Collage",delete_photo:"Supprimer",
+ photo_meta:"Informations de la photo",photo_stamp:"Tampon sur la photo",weather:"Météo / climat",weather_auto:"Automatique (GPS + météo)",position:"Position GPS",named_zone:"Zone nommée",
+ scan_mode:"Mode document (N&B renforcé)",photo_mode:"Photo",scan_doc:"Document",
+ tools_arrow:"Flèche",tools_rect:"Zone",tools_text:"Texte",tools_undo:"Annuler",tools_reset:"Effacer tout",tools_save:"Appliquer",
+ text_prompt:"Texte à inscrire :",collage_title:"Collage photo",collage_layout:"Disposition",collage_gap:"Espace",collage_apply:"Créer le collage",tap_to_replace:"Touchez une case pour changer la photo",
+ review_title:"Récapitulatif du mouvement",review_parties:"Parties",review_items:"Articles",review_location:"Lieu",review_photos:"Photos",review_note:"Note",
+ share_before:"Alerter avant de valider (optionnel)",share_none:"Personne — valider directement",
+ validate_movement:"Valider le mouvement",movement_saved:"Mouvement enregistré ✓",
+ notif_title:"Mouvement de stock",notif_period:"Période",
+ movement:"Mouvement",movements:"Mouvements",date:"Date",time:"Heure",hour:"Heure",
+ filters:"Filtres",period:"Période",from:"Du",to:"Au",reset_filters:"Réinitialiser",apply:"Appliquer",
+ period_today:"Aujourd'hui",period_day:"Jour",period_week:"Semaine",period_month:"Mois",period_year:"Année",period_custom:"Intervalle",
+ week:"Semaine",week_n:"Semaine {n}",year:"Année",month:"Mois",day:"Jour",
+ m1:"Janvier",m2:"Février",m3:"Mars",m4:"Avril",m5:"Mai",m6:"Juin",m7:"Juillet",m8:"Août",m9:"Septembre",m10:"Octobre",m11:"Novembre",m12:"Décembre",
+ scope_entity:"Entité",scope_article:"Article",scope_category:"Catégorie",scope_zone:"Zone",scope_type:"Type de mouvement",any_entity:"Toutes les entités",any_article:"Tous les articles",any_zone:"Toutes les zones",any_type:"Entrées + sorties",
+ journal_title:"Journal des mouvements",journal_empty:"Aucun mouvement ne correspond aux filtres",journal_count:"{n} mouvement(s)",
+ detail_title:"Détail du mouvement",detail_giver:"Donneur",detail_receiver:"Receveur",detail_zone:"Zone",detail_photos:"Photos",detail_items:"Articles concernés",detail_share:"Partager",detail_delete:"Supprimer le mouvement",
+ share:"Partager",share_pdf:"Exporter en PDF",share_csv:"Exporter CSV",share_send:"Envoyer",
+ platform_whatsapp:"WhatsApp",platform_telegram:"Telegram",platform_email:"E-mail",
+ share_pick_contacts:"Contacts à alerter",no_contacts:"Aucun contact enregistré",manage_contacts:"Gérer dans Réglages",
+ add_contact:"Ajouter un contact",contact_name:"Nom du contact",contact_phone:"Numéro WhatsApp (ex. +336…)",contact_chat:"ID de chat Telegram",contact_email:"Adresse e-mail",
+ sent_ok:"Envoyé ✓",open_link:"Le lien de partage s'est ouvert",notify_fail:"Échec d'envoi Telegram",
+ reports_title:"Rapports",report_type:"Type de rapport",rt_summary:"Synthèse par article",rt_chrono:"Chronologique",rt_balances:"Soldes / prêts",
+ rt_summary_d:"Stock initial, sorties, entrées, stock final par article",rt_chrono_d:"Chaque mouvement, jour, semaine ou mois",rt_balances_d:"Ce que les autres entités détiennent",
+ granularity:"Détail chronologique",g_movement:"Mouvement par mouvement",g_day:"Par jour",g_week:"Par semaine",g_month:"Par mois",
+ columns:"Colonnes",columns_d:"Choisissez et ordonnez les colonnes du rapport",toggle_all:"Tout",subcols:"Détail par entité",
+ col_code:"Code",col_article:"Article",col_unit:"Unité",col_cat:"Catégorie",col_zone:"Zone",col_initial:"Stock initial",col_out:"Sorties",col_in:"Entrées",col_final:"Stock final",col_total_out:"Total sorties",col_total_in:"Total entrées",col_solde:"Solde",col_total_solde:"Total solde",col_running:"Stock après",col_detail:"Détail",col_counterpart:"Contrepartie",col_holder:"Détenteur",
+ generate:"Générer le rapport",report_empty:"Aucune donnée pour ces filtres",
+ report_for:"Rapport pour",report_of:"Rapport de",report_all_entities:"Toutes les entités",report_generated_on:"Généré le",
+ balances_intro:"Quantité détenue par chaque entité à la fin de la période",holder:"Détenteur",lender:"Pourvoyeur",
+ chrono_line:"{date} — {out} sortie(s), {in} entrée(s), stock : {stock}",
+ tpl_date:"Date",tpl_time:"Heure",tpl_before:"Avant",tpl_after:"Après",tpl_type:"Type",tpl_qty:"Qté",
+ print_all:"Imprimer / PDF",print_hint:"Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF ».",
+ export:"Exporter",import:"Importer",export_ok:"Export terminé",import_ok:"Données importées ✓",import_confirm:"Remplacer toutes les données actuelles par ce fichier ?",bad_file:"Fichier invalide",
+ settings_title:"Réglages",s_general:"Général",s_language:"Langue",s_theme_l:"Thème",s_camera:"Appareil photo",s_stamp:"Tampon date/heure/météo sur les photos",s_scan_def:"Mode document par défaut",s_weather_src:"Météo automatique (GPS + Open-Meteo)",
+ s_telegram:"Sauvegarde Telegram (base de données cloud)",s_tg_d:"Vos données sont sauvegardées dans votre canal Telegram privé : retrouvez-les sur tout appareil.",
+ s_tg_token:"Token du bot (via @BotFather)",s_tg_chat:"ID du canal / chat de stockage",s_tg_detect:"Détecter mes chats",s_tg_save:"Enregistrer",s_tg_backup:"Sauvegarder maintenant",s_tg_restore:"Restaurer depuis Telegram",s_tg_rename:"Renommer le canal",s_tg_channel_name:"Nom affiché du canal",s_tg_last:"Dernière sauvegarde",s_tg_never:"Jamais",s_tg_ok:"Sauvegarde envoyée ✓",s_tg_guide:"Guide : 1) Créez un bot avec @BotFather et copiez son token. 2) Ajoutez le bot comme administrateur de votre canal privé. 3) Touchez « Détecter mes chats » puis choisissez le canal.",
+ s_tg_restore_guide:"Dans Telegram, transférez le dernier message de sauvegarde « 📦 Stokio backup » au bot (conversation privée avec le bot), puis touchez Rechercher.",
+ s_tg_search:"Rechercher la sauvegarde",s_tg_none_found:"Aucune sauvegarde trouvée. Transférez d'abord le message au bot.",s_tg_restored:"Sauvegarde restaurée ✓",s_tg_merge:"Fusionner",s_tg_replace:"Remplacer",s_tg_pick:"Choisir un chat détecté :",s_tg_no_chats:"Aucun chat détecté. Envoyez /start au bot ou ajoutez-le à votre canal, puis réessayez.",s_tg_sending:"Envoi en cours…",
+ s_contacts:"Contacts pour les alertes",s_contacts_d:"Utilisés lors de la validation d'un mouvement ou de l'envoi d'un rapport.",
+ s_data:"Données",s_export_json:"Exporter tout (fichier .json)",s_import_json:"Importer un fichier .json",s_wipe:"Effacer toutes les données",s_wipe_confirm:"Effacer TOUTES les données ? Cette action est irréversible.",
+ s_about:"À propos",s_about_d:"Stokio — gestion de stock traçable, justifiée par la photo. Fonctionne hors ligne, un seul fichier HTML.",
+ saving:"Enregistrement…",weather_now:"Maintenant",feels:"Ressenti",
+ moon_new:"Nouvelle lune",moon_wax_c:"Premier croissant",moon_first:"Premier quartier",moon_wax_g:"Gibbeuse croissante",moon_full:"Pleine lune",moon_wan_g:"Gibbeuse décroissante",moon_last:"Dernier quartier",moon_wan_c:"Dernier croissant",
+ w0:"Ciel dégagé",w1:"Plutôt dégagé",w2:"Partiellement nuageux",w3:"Couvert",w45:"Brouillard",w48:"Brouillard givrant",w51:"Bruine légère",w53:"Bruine",w55:"Bruine dense",w61:"Pluie faible",w63:"Pluie",w65:"Pluie forte",w66:"Pluie verglaçante",w71:"Neige faible",w73:"Neige",w75:"Neige forte",w80:"Averses faibles",w81:"Averses",w82:"Averses fortes",w95:"Orage",w96:"Orage et grêle",w99:"Orage violent",
+ wx_sunny:"Ensoleillé",wx_night_clear:"Nuit dégagée",wx_cloudy:"Nuageux",wx_rain:"Pluvieux",wx_storm:"Orageux",wx_snow:"Neige",wx_fog:"Brouillard",wx_unknown:"—",
+ gps_denied:"Localisation refusée ou indisponible",getting_pos:"Localisation…",manual_condition:"Condition manuelle",
+ required_missing:"Champs manquants : {f}",need_type:"Choisissez Entrée ou Sortie",need_parties:"Choisissez les deux entités",need_items:"Ajoutez au moins un article avec une quantité",
+ err_camera:"Caméra indisponible sur cet appareil/navigateur",use_gallery_instead:"Utilisez « Galerie » pour choisir une image",
+ total:"Total",grand_total:"Total général",stock:"Stock",initial:"Initial",final:"Final",movement_n:"Mouvement {n}",
+ confirm_leave:"Fermer sans enregistrer ?",unsaved:"Modifications non enregistrées",
+ language_changed:"Langue modifiée ✓",nothing_to_share:"Rien à partager",
+}
+
+,
+en:{
+ app_tagline:"Photo-based stock management",lang_badge:"EN",
+ nav_home:"Home",nav_journal:"Movements",nav_stock:"Stock",nav_reports:"Reports",
+ settings:"Settings",theme:"Theme",light:"Light",dark:"Dark",
+ morning:"Good morning",afternoon:"Good afternoon",evening:"Good evening",night:"Good night",
+ today:"Today",yesterday:"Yesterday",
+ wx_unavailable:"Weather unavailable",enable_gps:"Enable location",
+ stat_movements_today:"Movements today",stat_units_in:"Units in",stat_units_out:"Units out",
+ qa_new:"New movement",qa_new_d:"In or out, with photos",qa_scan:"Scan",qa_scan_d:"Document, delivery note, label",
+ qa_report:"Today's report",qa_report_d:"Today's summary as PDF",qa_stock:"Browse stock",qa_stock_d:"Articles, entities, zones",
+ recent:"Recent movements",see_all:"See all",
+ no_movement_yet:"No movement yet",no_movement_d:"Tap + to record your first movement",
+ articles:"Articles",entities:"Entities",categories:"Categories",zones:"Zones",
+ new_article:"New article",new_entity:"New entity",new_category:"New category",new_zone:"New zone",
+ edit:"Edit",delete:"Delete",save:"Save",cancel:"Cancel",confirm:"Confirm",close:"Close",back:"Back",next:"Next",done:"Done",add:"Add",ok:"OK",yes:"Yes",no:"No",
+ name:"Name",code:"Code",unit:"Unit",note:"Note / observation",category:"Category",zone:"Zone / location",search:"Search…",all:"All",none:"None",
+ units_piece:"pc",units_kg:"kg",units_l:"L",units_m:"m",units_m2:"m²",units_m3:"m³",units_box:"box",units_bag:"bag",units_carton:"carton",units_pallet:"pallet",units_hour:"h",units_trip:"trip",
+ entity_name_ph:"e.g. Jean LLC, Central warehouse…",entity_note_ph:"Role, contact, remark…",
+ article_name_ph:"e.g. Cement CPJ 35",article_code_ph:"Ref. / barcode (auto if empty)",
+ zone_name_ph:"e.g. Warehouse A — Aisle 3",zone_entity:"Linked entity (optional)",
+ delete_confirm:"Delete permanently",delete_confirm_d:"This action cannot be undone.",
+ stock_by_entity:"Stock by entity",no_stock:"No stock recorded",held_by:"Held by",units_short:"u",
+ mv_in:"In",mv_out:"Out",mv_in_d:"Received from someone",mv_out_d:"Given to someone",
+ who_gives:"Who gives?",who_receives:"Who receives?",main_entity:"Main entity",counterpart:"Counterparty",
+ main_entity_d:"The entity this movement is described for",counterpart_d:"The other end of the movement",
+ same_entity:"Itself (internal transfer)",pick_entity:"Pick an entity",create_entity:"Quick create:",entity_created:"Entity created",
+ step_type:"Type",step_parties:"Parties",step_items:"Articles",step_context:"Place & photos",step_review:"Review",
+ items_title:"Movement articles",add_article:"Add an article",qty:"Quantity",remove:"Remove",
+ item_search_ph:"Search or create an article…",create_article:"Create",added:"Added",no_articles:"No article found",
+ context_title:"Where? Photos? Notes?",take_photo:"Take a photo",from_gallery:"Gallery",add_photo:"Photo",retake:"Retake",annotate:"Annotate",collage:"Collage",delete_photo:"Delete",
+ photo_meta:"Photo information",photo_stamp:"Stamp on the photo",weather:"Weather / climate",weather_auto:"Automatic (GPS + weather)",position:"GPS position",named_zone:"Named zone",
+ scan_mode:"Document mode (enhanced B&W)",photo_mode:"Photo",scan_doc:"Document",
+ tools_arrow:"Arrow",tools_rect:"Zone",tools_text:"Text",tools_undo:"Undo",tools_reset:"Clear all",tools_save:"Apply",
+ text_prompt:"Text to write:",collage_title:"Photo collage",collage_layout:"Layout",collage_gap:"Gap",collage_apply:"Create collage",tap_to_replace:"Tap a cell to swap the photo",
+ review_title:"Movement review",review_parties:"Parties",review_items:"Articles",review_location:"Place",review_photos:"Photos",review_note:"Note",
+ share_before:"Alert before validating (optional)",share_none:"Nobody — validate directly",
+ validate_movement:"Validate movement",movement_saved:"Movement saved ✓",
+ notif_title:"Stock movement",notif_period:"Period",
+ movement:"Movement",movements:"Movements",date:"Date",time:"Time",hour:"Time",
+ filters:"Filters",period:"Period",from:"From",to:"To",reset_filters:"Reset",apply:"Apply",
+ period_today:"Today",period_day:"Day",period_week:"Week",period_month:"Month",period_year:"Year",period_custom:"Range",
+ week:"Week",week_n:"Week {n}",year:"Year",month:"Month",day:"Day",
+ m1:"January",m2:"February",m3:"March",m4:"April",m5:"May",m6:"June",m7:"July",m8:"August",m9:"September",m10:"October",m11:"November",m12:"December",
+ scope_entity:"Entity",scope_article:"Article",scope_category:"Category",scope_zone:"Zone",scope_type:"Movement type",any_entity:"All entities",any_article:"All articles",any_zone:"All zones",any_type:"In + out",
+ journal_title:"Movement journal",journal_empty:"No movement matches these filters",journal_count:"{n} movement(s)",
+ detail_title:"Movement detail",detail_giver:"Giver",detail_receiver:"Receiver",detail_zone:"Zone",detail_photos:"Photos",detail_items:"Articles involved",detail_share:"Share",detail_delete:"Delete movement",
+ share:"Share",share_pdf:"Export as PDF",share_csv:"Export CSV",share_send:"Send",
+ platform_whatsapp:"WhatsApp",platform_telegram:"Telegram",platform_email:"Email",
+ share_pick_contacts:"Contacts to alert",no_contacts:"No contact saved",manage_contacts:"Manage in Settings",
+ add_contact:"Add contact",contact_name:"Contact name",contact_phone:"WhatsApp number (e.g. +1…)",contact_chat:"Telegram chat ID",contact_email:"Email address",
+ sent_ok:"Sent ✓",open_link:"Share link opened",notify_fail:"Telegram send failed",
+ reports_title:"Reports",report_type:"Report type",rt_summary:"Summary by article",rt_chrono:"Chronological",rt_balances:"Balances / loans",
+ rt_summary_d:"Opening stock, out, in, closing stock per article",rt_chrono_d:"Each movement, day, week or month",rt_balances_d:"What other entities still hold",
+ granularity:"Chronological detail",g_movement:"Movement by movement",g_day:"By day",g_week:"By week",g_month:"By month",
+ columns:"Columns",columns_d:"Choose and order the report columns",toggle_all:"All",subcols:"Detail per entity",
+ col_code:"Code",col_article:"Article",col_unit:"Unit",col_cat:"Category",col_zone:"Zone",col_initial:"Opening stock",col_out:"Out",col_in:"In",col_final:"Closing stock",col_total_out:"Total out",col_total_in:"Total in",col_solde:"Balance",col_total_solde:"Total balance",col_running:"Stock after",col_detail:"Detail",col_counterpart:"Counterparty",col_holder:"Holder",
+ generate:"Generate report",report_empty:"No data for these filters",
+ report_for:"Report for",report_of:"Report of",report_all_entities:"All entities",report_generated_on:"Generated on",
+ balances_intro:"Quantity held by each entity at the end of the period",holder:"Holder",lender:"Provider",
+ chrono_line:"{date} — {out} out, {in} in, stock: {stock}",
+ tpl_date:"Date",tpl_time:"Time",tpl_before:"Before",tpl_after:"After",tpl_type:"Type",tpl_qty:"Qty",
+ print_all:"Print / PDF",print_hint:"In the print dialog, choose “Save as PDF”.",
+ export:"Export",import:"Import",export_ok:"Export done",import_ok:"Data imported ✓",import_confirm:"Replace all current data with this file?",bad_file:"Invalid file",
+ settings_title:"Settings",s_general:"General",s_language:"Language",s_theme_l:"Theme",s_camera:"Camera",s_stamp:"Date/time/weather stamp on photos",s_scan_def:"Default document mode",s_weather_src:"Automatic weather (GPS + Open-Meteo)",
+ s_telegram:"Telegram backup (cloud database)",s_tg_d:"Your data is backed up to your private Telegram channel: find it on any device.",
+ s_tg_token:"Bot token (from @BotFather)",s_tg_chat:"Storage channel / chat ID",s_tg_detect:"Detect my chats",s_tg_save:"Save",s_tg_backup:"Back up now",s_tg_restore:"Restore from Telegram",s_tg_rename:"Rename channel",s_tg_channel_name:"Channel display name",s_tg_last:"Last backup",s_tg_never:"Never",s_tg_ok:"Backup sent ✓",s_tg_guide:"Guide: 1) Create a bot with @BotFather and copy its token. 2) Add the bot as administrator of your private channel. 3) Tap “Detect my chats” then pick the channel.",
+ s_tg_restore_guide:"In Telegram, forward the last “📦 Stokio backup” message to the bot (private chat with the bot), then tap Search.",
+ s_tg_search:"Search for backup",s_tg_none_found:"No backup found. Forward the message to the bot first.",s_tg_restored:"Backup restored ✓",s_tg_merge:"Merge",s_tg_replace:"Replace",s_tg_pick:"Pick a detected chat:",s_tg_no_chats:"No chat detected. Send /start to the bot or add it to your channel, then retry.",s_tg_sending:"Sending…",
+ s_contacts:"Alert contacts",s_contacts_d:"Used when validating a movement or sending a report.",
+ s_data:"Data",s_export_json:"Export all (.json file)",s_import_json:"Import a .json file",s_wipe:"Erase all data",s_wipe_confirm:"Erase ALL data? This cannot be undone.",
+ s_about:"About",s_about_d:"Stokio — traceable stock management, justified by photos. Works offline, a single HTML file.",
+ saving:"Saving…",weather_now:"Now",feels:"Feels like",
+ moon_new:"New moon",moon_wax_c:"Waxing crescent",moon_first:"First quarter",moon_wax_g:"Waxing gibbous",moon_full:"Full moon",moon_wan_g:"Waning gibbous",moon_last:"Last quarter",moon_wan_c:"Waning crescent",
+ w0:"Clear sky",w1:"Mainly clear",w2:"Partly cloudy",w3:"Overcast",w45:"Fog",w48:"Rime fog",w51:"Light drizzle",w53:"Drizzle",w55:"Dense drizzle",w61:"Light rain",w63:"Rain",w65:"Heavy rain",w66:"Freezing rain",w71:"Light snow",w73:"Snow",w75:"Heavy snow",w80:"Light showers",w81:"Showers",w82:"Violent showers",w95:"Thunderstorm",w96:"Storm with hail",w99:"Severe storm",
+ wx_sunny:"Sunny",wx_night_clear:"Clear night",wx_cloudy:"Cloudy",wx_rain:"Rainy",wx_storm:"Stormy",wx_snow:"Snow",wx_fog:"Fog",wx_unknown:"—",
+ gps_denied:"Location denied or unavailable",getting_pos:"Locating…",manual_condition:"Manual condition",
+ required_missing:"Missing fields: {f}",need_type:"Choose In or Out",need_parties:"Pick both entities",need_items:"Add at least one article with a quantity",
+ err_camera:"Camera unavailable on this device/browser",use_gallery_instead:"Use “Gallery” to pick an image",
+ total:"Total",grand_total:"Grand total",stock:"Stock",initial:"Opening",final:"Closing",movement_n:"Movement {n}",
+ confirm_leave:"Close without saving?",unsaved:"Unsaved changes",
+ language_changed:"Language changed ✓",nothing_to_share:"Nothing to share",
+}};
+
+function t(k,vars){let s=(I18N[LANG]&&I18N[LANG][k])||I18N.fr[k]||k;if(vars)for(const v in vars)s=s.replace("{"+v+"}",vars[v]);return s}
+
+/* ================= State ================= */
+const LS_KEY="stokio.v1";
+function defaultState(){return{
+ v:1,
+ settings:{
+  lang:null,theme:null,userName:"",stamp:true,scanDefault:false,weatherAuto:true,
+  reportCols:{},lastFilters:{},
+  tg:{token:"",chatId:"",channelName:"",lastBackup:null,lastRev:0},
+  contacts:{telegram:[],whatsapp:[],email:[]}
+ },
+ entities:[],categories:[],zones:[],articles:[],movements:[]
+}}
+let S=loadState();
+function loadState(){
+ try{const raw=localStorage.getItem(LS_KEY);if(!raw)return defaultState();
+  const d=JSON.parse(raw);const base=defaultState();
+  return Object.assign(base,d,{settings:Object.assign(base.settings,d.settings||{}),tg:Object.assign(base.settings.tg,(d.settings||{}).tg||{})});
+ }catch(e){return defaultState()}
+}
+let saveTimer=null;
+function save(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast(t("err_storage")||"Storage full","err")}},250)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+
+/* ================= Utils ================= */
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmtQty(n){n=Number(n)||0;return n.toLocaleString(LANG==="fr"?"fr-FR":"en-US",{maximumFractionDigits:3})}
+function fmtD(dt){const d=new Date(dt);return d.toLocaleDateString(LANG==="fr"?"fr-FR":"en-GB",{day:"2-digit",month:"2-digit",year:"numeric"})}
+function fmtT(dt){const d=new Date(dt);return d.toLocaleTimeString(LANG==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit"})}
+function fmtDT(dt){return fmtD(dt)+" "+fmtT(dt)}
+function monthName(m){return t("m"+(m+1))}
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function isoWeek(d){const dt=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=dt.getUTCDay()||7;dt.setUTCDate(dt.getUTCDate()+4-day);const y0=new Date(Date.UTC(dt.getUTCFullYear(),0,1));return{year:dt.getUTCFullYear(),week:Math.ceil(((dt-y0)/86400000+1)/7)}}
+function download(name,content,type){const b=new Blob([content],{type:type||"application/octet-stream"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},400)}
+function svgi(path,sw){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round">'+path+"</svg>"}
+const IC={
+ plus:'<path d="M12 5v14M5 12h14"/>',home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',chart:'<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h0a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h0a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>',
+ sun_moon:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ camera:'<path d="M3 8h3l2-3h8l2 3h3v12H3z"/><circle cx="12" cy="13" r="3.5"/>',scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M3 12h18"/>',
+ doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',
+ arrow_down:'<path d="M12 5v14M19 12l-7 7-7-7"/>',arrow_up:'<path d="M12 19V5M5 12l7-7 7 7"/>',
+ trash:'<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+ edit:'<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+ x:'<path d="M18 6 6 18M6 6l12 12"/>',check:'<path d="M20 6 9 17l-5-5"/>',chev_l:'<path d="m15 18-6-6 6-6"/>',chev_r:'<path d="m9 18 6-6-6-6"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',map_pin:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+ img:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',flip:'<path d="M12 3v18"/><path d="M4 8l4-4v16l-4-4M20 8l-4-4v16l4-4"/>',torch:'<path d="M6 2h12l-3 6v14H9V8z"/>',
+ tag:'<path d="M12 2H2v10l9.3 9.3a2 2 0 0 0 2.8 0l7.2-7.2a2 2 0 0 0 0-2.8z"/><circle cx="7" cy="7" r="1.5"/>',
+ users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+ layers:'<path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',undo:'<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
+ eraser:'<path d="m7 21-4-4 11-11 6 6-9 9z"/><path d="m14 6 4-4 6 6-4 4"/>',type:'<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+ mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6L22 7"/>',send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+ dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',up:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+ cloud:'<path d="M17.5 19a4.5 4.5 0 0 0 .38-8.98A7 7 0 0 0 4.06 12.2 3.5 3.5 0 0 0 6.5 19z"/>',refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+ alert:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ drag:'<path d="M5 9h14M5 15h14"/>',filter:'<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ wa:'<path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path d="M8.5 9.5c0 4 3 6 6.5 6.5l1-2-2.5-1.5-1 .5c-1-.5-2-1.5-2.5-2.5l.5-1L9 7z" fill="currentColor" stroke="none"/>',
+ tg:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',balance:'<path d="M12 3v18M8 21h8"/><path d="M6 7h12M6 7 3 13a3.5 3.5 0 0 0 6 0zM18 7l-3 6a3.5 3.5 0 0 0 6 0z"/>',
+};
+
+/* ================= Toast / Modal ================= */
+function toast(msg,cls){const el=document.createElement("div");el.className="toast "+(cls||"");el.innerHTML=msg;document.getElementById("toasts").appendChild(el);setTimeout(()=>{el.style.opacity="0";el.style.transition="opacity .3s";setTimeout(()=>el.remove(),320)},2600)}
+function openModal(html){const bg=document.getElementById("modal-bg");bg.innerHTML='<div class="modal">'+html+"</div>";bg.classList.add("open");return bg}
+function closeModal(){const bg=document.getElementById("modal-bg");bg.classList.remove("open");bg.innerHTML=""}
+function confirmBox(title,body,onYes){const m=openModal('<div class="m-head">'+esc(title)+'</div><div class="m-body"><p class="hint">'+esc(body)+'</p><div class="row" style="margin-top:14px"><button class="btn" id="cb-no">'+t("cancel")+'</button><button class="btn danger" id="cb-yes">'+t("confirm")+"</button></div></div>");m.querySelector("#cb-no").onclick=closeModal;m.querySelector("#cb-yes").onclick=()=>{closeModal();onYes()}}
+
+/* ================= Theme / Lang ================= */
+function applyTheme(){document.documentElement.dataset.theme=S.settings.theme||"dark";document.getElementById("btn-theme").innerHTML=svgi(S.settings.theme==="light"?IC.sun_moon:IC.sun_moon)}
+function toggleTheme(){S.settings.theme=(S.settings.theme==="light")?"dark":"light";save();applyTheme()}
+function setLang(l){LANG=l;S.settings.lang=l;save();document.documentElement.lang=l;document.getElementById("langbadge").textContent=l.toUpperCase();renderAll();toast(t("language_changed"))}
+function toggleLang(){setLang(LANG==="fr"?"en":"fr")}
+
+/* ================= Router ================= */
+let VIEW="home";
+const VIEWS=["home","journal","stock","reports"];
+function showView(v){VIEW=v;VIEWS.forEach(x=>{document.getElementById("view-"+x).classList.toggle("active",x===v)});document.querySelectorAll("#bottomnav .navitem").forEach(n=>n.classList.toggle("active",n.dataset.v===v));renderView(v);window.scrollTo(0,0)}
+function renderView(v){if(v==="home")renderHome();else if(v==="journal")renderJournal();else if(v==="stock")renderStock();else if(v==="reports")renderReports();else if(v==="settings")renderSettings()}
+function renderAll(){renderNav();renderView(VIEW)}
+function renderNav(){
+ document.getElementById("fab").innerHTML=svgi(IC.plus);
+ document.getElementById("btn-settings").innerHTML=svgi(IC.gear);
+ const nav=document.getElementById("bottomnav");
+ nav.innerHTML=[["home",IC.home],["journal",IC.list],["stock",IC.box],["reports",IC.chart]].map(([v,ic])=>'<button class="navitem'+(VIEW===v?" active":"")+'" data-v="'+v+'">'+svgi(ic)+"<span>"+t("nav_"+v)+"</span></button>").join("");
+ nav.querySelectorAll(".navitem").forEach(n=>n.onclick=()=>showView(n.dataset.v));
+}
+
+/* ================= Referentials ================= */
+const byId=(arr,id)=>arr.find(x=>x.id===id);
+const entName=id=>{const e=byId(S.entities,id);return e?e.name:"—"};
+const artName=id=>{const a=byId(S.articles,id);return a?a.name:"—"};
+const zoneName=id=>{const z=byId(S.zones,id);return z?z.name:"—"};
+const catName=id=>{const c=byId(S.categories,id);return c?c.name:"—"};
+function avatarColor(name){let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))%360;return "hsl("+h+",55%,45%)"}
+function initials(name){return String(name).split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()||"?"}
+
+function editEntity(id){
+ const e=id?byId(S.entities,id):null;
+ const m=openModal('<div class="m-head">'+(e?t("edit"):t("new_entity"))+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+  '<div class="field"><label>'+t("name")+'</label><input class="input" id="e-name" value="'+esc(e?e.name:"")+'" placeholder="'+t("entity_name_ph")+'"></div>'+
+  '<div class="field"><label>'+t("note")+'</label><textarea class="input" id="e-note" placeholder="'+t("entity_note_ph")+'">'+esc(e?e.note||"":"")+"</textarea></div>"+
+  '<button class="btn primary block" id="e-save">'+t("save")+"</button></div>");
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelector("#e-name").focus();
+ m.querySelector("#e-save").onclick=()=>{
+  const name=m.querySelector("#e-name").value.trim();if(!name)return;
+  if(e){e.name=name;e.note=m.querySelector("#e-note").value.trim()}
+  else S.entities.push({id:uid(),name,note:m.querySelector("#e-note").value.trim()});
+  save();closeModal();renderAll();if(id===undefined)toast(t("entity_created"));
+ };
+}
+function delEntity(id){confirmBox(t("delete_confirm"),t("delete_confirm_d"),()=>{S.entities=S.entities.filter(e=>e.id!==id);save();closeModal();renderAll()})}
+
+function editCategory(id){
+ const c=id?byId(S.categories,id):null;
+ const m=openModal('<div class="m-head">'+(c?t("edit"):t("new_category"))+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body"><div class="field"><label>'+t("name")+'</label><input class="input" id="c-name" value="'+esc(c?c.name:"")+'"></div><button class="btn primary block" id="c-save">'+t("save")+"</button></div>");
+ m.querySelector("#mx").onclick=closeModal;m.querySelector("#c-name").focus();
+ m.querySelector("#c-save").onclick=()=>{const name=m.querySelector("#c-name").value.trim();if(!name)return;
+  if(c)c.name=name;else S.categories.push({id:uid(),name});save();closeModal();renderAll()};
+}
+function editZone(id){
+ const z=id?byId(S.zones,id):null;
+ const m=openModal('<div class="m-head">'+(z?t("edit"):t("new_zone"))+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+  '<div class="field"><label>'+t("name")+'</label><input class="input" id="z-name" value="'+esc(z?z.name:"")+'" placeholder="'+t("zone_name_ph")+'"></div>'+
+  '<div class="field"><label>'+t("zone_entity")+'</label><select class="select" id="z-ent"><option value="">'+t("none")+"</option>"+S.entities.map(e=>'<option value="'+e.id+'"'+(z&&z.entityId===e.id?" selected":"")+">"+esc(e.name)+"</option>").join("")+"</select></div>"+
+  '<button class="btn primary block" id="z-save">'+t("save")+"</button></div>");
+ m.querySelector("#mx").onclick=closeModal;m.querySelector("#z-name").focus();
+ m.querySelector("#z-save").onclick=()=>{const name=m.querySelector("#z-name").value.trim();if(!name)return;
+  if(z){z.name=name;z.entityId=m.querySelector("#z-ent").value||null}
+  else S.zones.push({id:uid(),name,entityId:m.querySelector("#z-ent").value||null});
+  save();closeModal();renderAll()};
+}
+function ensureArticle(a){return a}
+function editArticle(id,after){
+ const a=id?byId(S.articles,id):null;
+ const m=openModal('<div class="m-head">'+(a?t("edit"):t("new_article"))+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+  '<div class="field"><label>'+t("name")+'</label><input class="input" id="a-name" value="'+esc(a?a.name:"")+'" placeholder="'+t("article_name_ph")+'"></div>'+
+  '<div class="row"><div class="field"><label>'+t("code")+'</label><input class="input" id="a-code" value="'+esc(a?a.code||"":"")+'" placeholder="'+t("article_code_ph")+'"></div>'+
+  '<div class="field"><label>'+t("unit")+'</label><select class="select" id="a-unit">'+["units_piece","units_kg","units_l","units_m","units_m2","units_m3","units_box","units_bag","units_carton","units_pallet","units_hour","units_trip"].map(u=>'<option value="'+u+'"'+(a&&a.unit===u?" selected":"")+">"+t(u)+"</option>").join("")+"</select></div></div>"+
+  '<div class="field"><label>'+t("category")+'</label><select class="select" id="a-cat"><option value="">'+t("none")+"</option>"+S.categories.map(c=>'<option value="'+c.id+'"'+(a&&a.categoryId===c.id?" selected":"")+">"+esc(c.name)+"</option>").join("")+"</select></div>"+
+  '<button class="btn primary block" id="a-save">'+t("save")+"</button></div>");
+ m.querySelector("#mx").onclick=closeModal;m.querySelector("#a-name").focus();
+ m.querySelector("#a-save").onclick=()=>{const name=m.querySelector("#a-name").value.trim();if(!name)return;
+  const code=m.querySelector("#a-code").value.trim()||("ART-"+String(S.articles.length+1).padStart(3,"0"));
+  if(a){a.name=name;a.code=code;a.unit=m.querySelector("#a-unit").value;a.categoryId=m.querySelector("#a-cat").value||null}
+  else{const na={id:uid(),name,code,unit:m.querySelector("#a-unit").value,categoryId:m.querySelector("#a-cat").value||null};S.articles.push(na);if(after)after(na.id)}
+  save();closeModal();renderAll()};
+}
+function delArticle(id){confirmBox(t("delete_confirm"),t("delete_confirm_d"),()=>{S.articles=S.articles.filter(a=>a.id!==id);save();closeModal();renderAll()})}
+
+/* ================= Stock math ================= */
+/* Every movement is a transfer: from (giver) -> to (receiver). */
+function movementsIn(range){ // range = {start: ms|null, end: ms|null}
+ return S.movements.filter(m=>{
+  const ts=new Date(m.ts).getTime();
+  if(range.start!=null&&ts<range.start)return false;
+  if(range.end!=null&&ts>=range.end)return false;
+  return true;
+ }).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+}
+/* stock of article at entity, before time "endMs" */
+function stockOf(entityId,articleId,endMs){
+ let s=0;
+ for(const m of S.movements){
+  if(endMs!=null&&new Date(m.ts).getTime()>=endMs)break;
+  for(const it of m.items){
+   if(it.articleId!==articleId)continue;
+   if(m.toId===entityId)s+=it.qty;
+   if(m.fromId===entityId)s-=it.qty;
+  }
+ }
+ return s;
+}
+/* what holder H holds that was provided by lender L, as of endMs (loan balance) */
+function loanBalance(lenderId,holderId,articleId,endMs){
+ let s=0;
+ for(const m of S.movements){
+  if(endMs!=null&&new Date(m.ts).getTime()>=endMs)break;
+  for(const it of m.items){
+   if(it.articleId!==articleId)continue;
+   if(m.fromId===lenderId&&m.toId===holderId)s+=it.qty;
+   else if(m.fromId===holderId&&m.toId===lenderId)s-=it.qty;
+  }
+ }
+ return s;
+}
+function articleEntities(articleId,endMs){const out=new Set();for(const m of S.movements){if(endMs!=null&&new Date(m.ts).getTime()>=endMs)break;for(const it of m.items){if(it.articleId!==articleId){continue}if(stockOfCached(m.toId,articleId,endMs)>0)out.add(m.toId);if(stockOfCached(m.fromId,articleId,endMs)>0)out.add(m.fromId)}}return[...out]}
+const _soCache=new Map();
+function stockOfCached(e,a,end){const k=e+"|"+a+"|"+(end==null?"∞":end);if(!_soCache.has(k))_soCache.set(k,stockOf(e,a,end));return _soCache.get(k)}
+function clearStockCache(){_soCache.clear()}
+
+/* ================= Period picker ================= */
+/* returns {startMs, endMs, label} ; endMs exclusive */
+function periodRange(p){
+ const now=new Date();
+ const y=now.getFullYear(),mo=now.getMonth(),d=now.getDate();
+ if(p.mode==="today"){const s=new Date(y,mo,d).getTime();return{startMs:s,endMs:s+86400000}}
+ if(p.mode==="day"){const s=new Date(p.year,p.month,p.day).getTime();return{startMs:s,endMs:s+86400000}}
+ if(p.mode==="week"){const jan1=new Date(p.year,0,1);const wStart=new Date(p.year,0,1+((p.week-1)*7));while(wStart.getDay()!==1)wStart.setDate(wStart.getDate()+ (wStart.getDay()===0?-6:1));const s=wStart.getTime();return{startMs:s,endMs:s+7*86400000}}
+ if(p.mode==="month"){const s=new Date(p.year,p.month,1).getTime();return{startMs:s,endMs:new Date(p.year,p.month+1,1).getTime()}}
+ if(p.mode==="year"){return{startMs:new Date(p.year,0,1).getTime(),endMs:new Date(p.year+1,0,1).getTime()}}
+ if(p.mode==="custom"){return{startMs:new Date(p.fromY,p.fromM,p.fromD).getTime(),endMs:new Date(p.toY,p.toM,p.toD).getTime()+86400000}}
+ const s=new Date(y,mo,d).getTime();return{startMs:s,endMs:s+86400000}
+}
+function periodLabel(p){
+ const M=monthName;
+ if(p.mode==="today")return t("today")+" — "+fmtD(new Date());
+ if(p.mode==="day")return fmtD(new Date(p.year,p.month,p.day));
+ if(p.mode==="week")return t("week_n",{n:p.week})+" · "+p.year;
+ if(p.mode==="month")return M(p.month)+" "+p.year;
+ if(p.mode==="year")return String(p.year);
+ if(p.mode==="custom")return t("from")+" "+fmtD(new Date(p.fromY,p.fromM,p.fromD))+" "+t("to")+" "+fmtD(new Date(p.toY,p.toM,p.toD));
+ return "";
+}
+function defaultPeriod(){return{mode:"today",year:new Date().getFullYear(),month:new Date().getMonth(),day:new Date().getDate(),week:isoWeek(new Date()).week,fromY:new Date().getFullYear(),fromM:new Date().getMonth(),fromD:1,toY:new Date().getFullYear(),toM:new Date().getMonth(),toD:new Date().getDate()}}
+function yearsAvailable(){
+ const ys=new Set([new Date().getFullYear()]);
+ S.movements.forEach(m=>ys.add(new Date(m.ts).getFullYear()));
+ return [...ys].sort((a,b)=>b-a);
+}
+/* UI: renders period selector into container; returns live get() */
+function periodPickerUI(container,initial){
+ const p=Object.assign(defaultPeriod(),initial||{});
+ container.innerHTML=
+ '<div class="chips" id="pp-modes">'+["today","day","week","month","year","custom"].map(m=>'<button class="chip'+(p.mode===m?" on":"")+'" data-m="'+m+'">'+t("period_"+m)+"</button>").join("")+"</div>"+
+ '<div id="pp-body" style="margin-top:11px"></div>';
+ const body=container.querySelector("#pp-body");
+ function renderBody(){
+  const yOpts=yearsAvailable().map(y=>'<option value="'+y+'"'+(p.year===y?" selected":"")+">"+y+"</option>").join("");
+  const mOpts=Array.from({length:12},(_,i)=>'<option value="'+i+'"'+(p.month===i?" selected":"")+">"+monthName(i)+"</option>").join("");
+  const dOpts=n=>Array.from({length:n},(_,i)=>'<option value="'+(i+1)+'"'+((p.day||p.fromD)===i+1?" selected":"")+">"+(i+1)+"</option>").join("");
+  let h="";
+  if(p.mode==="day")h='<div class="row"><select class="select" data-k="year">'+yOpts+'</select><select class="select" data-k="month">'+mOpts+'</select><select class="select" data-k="day">'+dOpts(31)+"</select></div>";
+  else if(p.mode==="week"){const wn=Array.from({length:53},(_,i)=>i+1).map(w=>'<option value="'+w+'"'+(p.week===w?" selected":"")+">"+t("week_n",{n:w})+"</option>").join("");h='<div class="row"><select class="select" data-k="year">'+yOpts+'</select><select class="select" data-k="month" hidden></select><select class="select" data-k="week">'+wn+"</select></div>"}
+  else if(p.mode==="month")h='<div class="row"><select class="select" data-k="year">'+yOpts+'</select><select class="select" data-k="month">'+mOpts+"</select></div>";
+  else if(p.mode==="year")h='<select class="select" data-k="year">'+yOpts+"</select>";
+  else if(p.mode==="custom"){
+   const dOf=(pre,n)=>Array.from({length:n},(_,i)=>'<option value="'+(i+1)+'"'+(p[pre+"D"]===i+1?" selected":"")+">"+(i+1)+"</option>").join("");
+   const mOf=pre=>Array.from({length:12},(_,i)=>'<option value="'+i+'"'+(p[pre+"M"]===i?" selected":"")+">"+monthName(i)+"</option>").join("");
+   const yOf=pre=>yearsAvailable().map(y=>'<option value="'+y+'"'+(p[pre+"Y"]===y?" selected":"")+">"+y+"</option>").join("");
+   h='<div class="field"><label>'+t("from")+'</label><div class="row"><select class="select" data-k="fromY">'+yOf("fromY")+'</select><select class="select" data-k="fromM">'+mOf("fromM")+'</select><select class="select" data-k="fromD">'+dOf("from",31)+"</select></div></div>"+
+     '<div class="field"><label>'+t("to")+'</label><div class="row"><select class="select" data-k="toY">'+yOf("toY")+'</select><select class="select" data-k="toM">'+mOf("toM")+'</select><select class="select" data-k="toD">'+dOf("to",31)+"</select></div></div>";
+  }
+  body.innerHTML=h;
+  body.querySelectorAll("select[data-k]").forEach(s=>s.onchange=()=>{p[s.dataset.k]=s.multiple?null:(isNaN(Number(s.value))?s.value:Number(s.value));if(["fromD","toD","day"].includes(s.dataset.k))p[s.dataset.k]=Number(s.value);renderBody()});
+ }
+ container.querySelectorAll("#pp-modes .chip").forEach(c=>c.onclick=()=>{p.mode=c.dataset.m;container.querySelectorAll("#pp-modes .chip").forEach(x=>x.classList.toggle("on",x===c));renderBody()});
+ renderBody();
+ return{get:()=>p};
+}
+
+/* ================= Weather / Moon / GPS ================= */
+let WX_CACHE=null;
+function moonPhase(d){const syn=29.53058867;const ref=Date.UTC(2000,0,6,18,14)/86400000;const days=d.getTime()/86400000-ref;let ph=((days%syn)+syn)%syn/syn;return ph}
+function moonLabel(ph){if(ph<0.03||ph>0.97)return"moon_new";if(ph<0.22)return"moon_wax_c";if(ph<0.28)return"moon_first";if(ph<0.47)return"moon_wax_g";if(ph<0.53)return"moon_full";if(ph<0.72)return"moon_wan_g";if(ph<0.78)return"moon_last";return"moon_wan_c"}
+function wxIconOf(code,hour){ // -> {icon, key}
+ if(code===0||code===1)return hour>=19||hour<6?{icon:"moon",key:"wx_night_clear"}:{icon:"sun",key:"wx_sunny"};
+ if(code===2||code===3)return{icon:"cloud",key:"wx_cloudy"};
+ if(code>=45&&code<=48)return{icon:"fog",key:"wx_fog"};
+ if((code>=71&&code<=77)||code===85||code===86)return{icon:"snow",key:"wx_snow"};
+ if(code>=95)return{icon:"storm",key:"wx_storm"};
+ if(code>=51)return{icon:"rain",key:"wx_rain"};
+ return{icon:"cloud",key:"wx_cloudy"}
+}
+function wdesc(code){const k="w"+code;return I18N[LANG][k]?t(k):t(wxIconOf(code,12).key)}
+function getLocation(){return new Promise(res=>{
+ if(!S.settings.weatherAuto||!navigator.geolocation)return res(null);
+ navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(5),lon:+p.coords.longitude.toFixed(5)}),()=>res(null),{timeout:8000,maximumAge:120000});
+})}
+async function getWeather(force){
+ const now=Date.now();
+ if(!force&&WX_CACHE&&now-WX_CACHE.at<600000)return WX_CACHE.data;
+ const pos=await getLocation();
+ if(!pos)return null;
+ try{
+  const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+pos.lat+"&longitude="+pos.lon+"&current=temperature_2m,weather_code,is_day&timezone=auto");
+  const j=await r.json();const c=j.current;
+  const hour=new Date().getHours();
+  const ic=wxIconOf(c.weather_code,c.is_day?hour:(hour>=19||hour<6?hour:12));
+  const data={temp:Math.round(c.temperature_2m),code:c.weather_code,icon:ic.icon,descKey:ic.key,lat:pos.lat,lon:pos.lon,moon:moonPhase(new Date())};
+  WX_CACHE={at:now,data};return data;
+ }catch(e){return null}
+}
+async function reverseGeocode(lat,lon){
+ try{const r=await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="+lat+"&longitude="+lon+"&localityLanguage="+(LANG==="fr"?"fr":"en"));
+  const j=await r.json();return j.city||j.locality||j.principalSubdivision||""}catch(e){return""}
+}
+function weatherAnimHTML(w){
+ const moon=(cls)=>'<div class="moon" style="--moon-shade:'+(document.documentElement.dataset.theme==="dark"?"#0e1216":"#cfe8fb")+'"><div class="core"></div><div class="shade"></div></div>';
+ if(!w)return '<div class="cloud"><div class="puff"></div><div class="puff"></div><div class="puff"></div></div>';
+ if(w.icon==="sun")return '<div class="sun">'+Array.from({length:8},(_,i)=>'<div class="ray" style="transform:rotate('+i*45+'deg)"></div>').join("")+'<div class="core"></div></div>';
+ if(w.icon==="moon")return '<div class="moon" style="--moon-shade:'+(document.documentElement.dataset.theme==="dark"?"#2c3e58":"#cfe8fb")+'"><div class="core"></div><div class="shade" style="left:'+(-w.moon*2+0.5)*100+'%"></div></div>';
+ if(w.icon==="cloud")return '<div class="cloud"><div class="puff"></div><div class="puff"></div><div class="puff"></div></div>';
+ if(w.icon==="fog")return '<div class="cloud"><div class="puff" style="opacity:.5"></div><div class="puff" style="opacity:.65"></div><div class="puff" style="opacity:.5"></div></div>';
+ if(w.icon==="snow")return '<div class="rainy"><div class="cloud"><div class="puff"></div><div class="puff"></div><div class="puff"></div></div>'+Array.from({length:5},(_,i)=>'<div class="drop" style="left:'+(10+i*11)+'px;animation-delay:'+i*.2+'s;animation-duration:1.6s"></div>').join("")+"</div>";
+ if(w.icon==="storm")return '<div class="rainy storm"><div class="cloud"><div class="puff" style="background:#4b5563"></div><div class="puff" style="background:#374151"></div><div class="puff" style="background:#4b5563"></div></div>'+Array.from({length:4},(_,i)=>'<div class="drop" style="left:'+(12+i*14)+'px;animation-delay:'+i*.25+'s"></div>').join("")+"</div>";
+ return '<div class="rainy"><div class="cloud"><div class="puff"></div><div class="puff"></div><div class="puff"></div></div>'+Array.from({length:5},(_,i)=>'<div class="drop" style="left:'+(10+i*11)+'px;animation-delay:'+i*.18+'s"></div>').join("")+"</div>";
+}
+function wxShortLabel(w){
+ if(!w)return t("wx_unavailable");
+ return (w.icon==="moon"?t("wx_night_clear"):t(w.descKey))+" · "+w.temp+"°C";
+}
+
+/* ================= Camera ================= */
+let CAM=null;
+function openCamera(opts){
+ opts=opts||{};let mode=opts.mode||(S.settings.scanDefault?"scan":"photo");
+ const wrap=document.createElement("div");wrap.className="cam-wrap";
+ wrap.innerHTML=
+ '<div class="cam-stage"><video id="camvideo" autoplay playsinline muted></video>'+
+  '<div class="scan-flash" id="scanflash"></div>'+
+  '<div class="cam-mode"><button data-m="photo">'+t("photo_mode")+'</button><button data-m="scan">'+t("scan_doc")+"</button></div>"+
+  '<div class="cam-top"><button class="cbtn" id="cam-close">'+svgi(IC.x)+'</button><div style="flex:1"></div><button class="cbtn" id="cam-torch" hidden>'+svgi(IC.torch)+'</button><button class="cbtn" id="cam-flip">'+svgi(IC.flip)+"</button></div>"+
+  '<div class="cam-stamp" id="cam-stamp"></div></div>'+
+ '<div class="cam-bottom"><button class="cbtn" id="cam-gallery">'+svgi(IC.img)+'<input type="file" accept="image/*" multiple hidden id="cam-file"></button><button id="shutter"></button><button class="cbtn" id="cam-switch">'+svgi(IC.flip)+"</button></div>";
+ document.body.appendChild(wrap);wrap.classList.add("open");
+ CAM={wrap,stream:null,facing:"environment",torch:false,mode,photos:[],onDone:opts.onDone,meta:null};
+ wrap.querySelectorAll(".cam-mode button").forEach(b=>{b.classList.toggle("on",b.dataset.m===mode);b.onclick=()=>{mode=b.dataset.m;wrap.querySelectorAll(".cam-mode button").forEach(x=>x.classList.toggle("on",x===b))}});
+ wrap.querySelector("#cam-close").onclick=closeCamera;
+ wrap.querySelector("#cam-flip").onclick=()=>{CAM.facing=CAM.facing==="environment"?"user":"environment";startStream()};
+ wrap.querySelector("#cam-switch").onclick=()=>{CAM.facing=CAM.facing==="environment"?"user":"environment";startStream()};
+ wrap.querySelector("#cam-gallery").onclick=()=>wrap.querySelector("#cam-file").click();
+ wrap.querySelector("#cam-file").onchange=e=>{[...e.target.files].slice(0,6).forEach(f=>fileToPhoto(f,mode));e.target.value=""};
+ wrap.querySelector("#cam-torch").onclick=async()=>{const tr=CAM.stream&&CAM.stream.getVideoTracks()[0];if(tr&&tr.getCapabilities&&tr.getCapabilities().torch){CAM.torch=!CAM.torch;try{await tr.applyConstraints({advanced:[{torch:CAM.torch}]})}catch(e){}}};
+ wrap.querySelector("#shutter").onclick=()=>shoot(mode);
+ startStream();updateStampPreview();
+}
+async function startStream(){
+ closeStream();
+ const v=CAM.wrap.querySelector("#camvideo");
+ try{
+  CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:CAM.facing},width:{ideal:1920},height:{ideal:1440}},audio:false});
+  v.srcObject=CAM.stream;await v.play();
+  const tr=CAM.stream.getVideoTracks()[0];
+  const canTorch=tr&&tr.getCapabilities&&tr.getCapabilities().torch;
+  CAM.wrap.querySelector("#cam-torch").hidden=!canTorch;
+ }catch(e){CAM.wrap.querySelector("#cam-stamp").textContent=t("err_camera")+" — "+t("use_gallery_instead")}
+}
+function closeStream(){if(CAM&&CAM.stream){CAM.stream.getTracks().forEach(tr=>tr.stop());CAM.stream=null}}
+function closeCamera(){if(!CAM)return;closeStream();const w=CAM.wrap;w.classList.remove("open");
+ const done=CAM.onDone,photos=CAM.photos;setTimeout(()=>w.remove(),150);CAM=null;if(done&&photos.length)done(photos)}
+async function fileToPhoto(file,mode){
+ const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)});
+ const img=await loadImg(url);
+ await finishPhoto(img,mode||"photo");
+}
+function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
+function shoot(mode){
+ const v=CAM.wrap.querySelector("#camvideo");
+ if(!CAM.stream||!v.videoWidth){toast(t("err_camera"),"err");return}
+ const fl=CAM.wrap.querySelector("#scanflash");fl.classList.remove("go");void fl.offsetWidth;fl.classList.add("go");
+ const c=document.createElement("canvas");const vw=v.videoWidth,vh=v.videoHeight;
+ const MAX=1600;const sc=Math.min(1,MAX/Math.max(vw,vh));
+ c.width=Math.round(vw*sc);c.height=Math.round(vh*sc);
+ c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+ finishPhotoFromCanvas(c,mode,vh/vw);
+}
+async function finishPhoto(img,mode){
+ const c=document.createElement("canvas");const MAX=1600;
+ const sc=Math.min(1,MAX/Math.max(img.naturalWidth,img.naturalHeight));
+ c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
+ c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+ finishPhotoFromCanvas(c,mode,img.naturalHeight/img.naturalWidth);
+}
+async function finishPhotoFromCanvas(c,mode,ar){
+ if(mode==="scan")applyScanFilter(c);
+ const meta=await buildPhotoMeta();
+ const dataUrl=c.toDataURL("image/jpeg",0.72);
+ const photo={id:uid(),dataUrl,meta:meta,mode};
+ if(S.settings.stamp)stampCanvas(c,meta);
+ photo.stampedUrl=c.toDataURL("image/jpeg",0.8);
+ openAnnotate(photo,(p)=>{CAM.photos.push(p);updateStampPreview()});
+}
+async function buildPhotoMeta(){
+ const now=new Date();
+ const w=await getWeather();
+ let place="";
+ if(w)place=await reverseGeocode(w.lat,w.lon);
+ return{ts:now.toISOString(),temp:w?w.temp:null,code:w?w.code:null,icon:w?w.icon:null,moon:w?w.moon:moonPhase(now),lat:w?w.lat:null,lon:w?w.lon:null,place,gps:w?w.lat+","+w.lon:null};
+}
+function applyScanFilter(c){
+ const ctx=c.getContext("2d");const d=ctx.getImageData(0,0,c.width,c.height);const px=d.data;
+ let mn=255,mx=0;
+ for(let i=0;i<px.length;i+=4){const l=px[i]*.299+px[i+1]*.587+px[i+2]*.114;if(l<mn)mn=l;if(l>mx)mx=l}
+ const r=(mx-mn)||1;
+ for(let i=0;i<px.length;i+=4){let l=(px[i]*.299+px[i+1]*.587+px[i+2]*.114-mn)*255/r;l=Math.pow(l/255,0.85)*255;px[i]=px[i+1]=px[i+2]=l}
+ ctx.putImageData(d,0,0);
+}
+function stampCanvas(c,meta,zoneLabel){
+ const ctx=c.getContext("2d");const W=c.width,H=c.height;
+ const fs=Math.max(15,Math.round(W/38));const pad=Math.round(fs*.6);
+ const barH=fs*3+pad*2;
+ const g=ctx.createLinearGradient(0,H-barH,0,H);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.25,"rgba(0,0,0,.62)");g.addColorStop(1,"rgba(0,0,0,.72)");
+ ctx.fillStyle=g;ctx.fillRect(0,H-barH,W,barH);
+ const d=new Date(meta.ts);
+ const l1=d.toLocaleDateString()+" "+d.toLocaleTimeString();
+ const l2=(meta.code!=null?wdesc(meta.code)+" "+meta.temp+"°C":"")+(zoneLabel?"  ·  "+zoneLabel:"");
+ const l3=(meta.gps?"GPS "+meta.gps+(meta.place?" · "+meta.place:""):"Stokio");
+ ctx.fillStyle="#fff";ctx.textBaseline="top";
+ ctx.font="700 "+fs+'px "Segoe UI",sans-serif';ctx.fillText(l1,pad,H-barH+pad);
+ ctx.font=fs*.82+'px "Segoe UI",sans-serif';ctx.fillStyle="rgba(255,255,255,.95)";
+ if(l2)ctx.fillText(l2,pad,H-barH+pad+fs*1.25);
+ ctx.fillStyle="rgba(255,255,255,.65)";ctx.font=fs*.72+'px "Segoe UI",sans-serif';
+ ctx.fillText(l3,pad,H-barH+pad+fs*2.3);
+ drawWxIcon(ctx,W-pad-fs*2.4,H-barH+pad+fs*.2,fs*2,meta);
+}
+function drawWxIcon(ctx,x,y,s,meta){
+ ctx.save();ctx.translate(x,y);ctx.lineWidth=Math.max(2,s/14);ctx.strokeStyle="#fff";ctx.fillStyle="#ffd23f";
+ const ic=meta.icon||"cloud";
+ if(ic==="sun"){ctx.beginPath();ctx.arc(0,0,s*.32,0,7);ctx.fill();for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*s*.45,Math.sin(a)*s*.45);ctx.lineTo(Math.cos(a)*s*.6,Math.sin(a)*s*.6);ctx.stroke()}}
+ else if(ic==="moon"){ctx.beginPath();ctx.arc(0,0,s*.34,0,7);ctx.fillStyle="#eee";ctx.fill();ctx.globalCompositeOperation="destination-out";ctx.beginPath();ctx.arc(s*.2,-s*.12,s*.3,0,7);ctx.fill()}
+ else if(ic==="cloud"){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(-s*.18,0,s*.22,0,7);ctx.arc(s*.05,-s*.12,s*.28,0,7);ctx.arc(s*.28,0,s*.2,0,7);ctx.rect(-s*.3,0,s*.68,s*.2);ctx.fill()}
+ else if(ic==="rain"||ic==="storm"||ic==="snow"){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(-s*.18,-s*.16,s*.2,0,7);ctx.arc(s*.05,-s*.26,s*.26,0,7);ctx.arc(s*.28,-s*.14,s*.18,0,7);ctx.fill();ctx.strokeStyle="#8ecdf5";
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-s*.22+i*s*.24,s*.12);ctx.lineTo(-s*.3+i*s*.24,s*.42);ctx.stroke()}}
+ else{ctx.fillStyle="rgba(255,255,255,.8)";ctx.beginPath();ctx.arc(-s*.15,0,s*.2,0,7);ctx.arc(s*.08,-s*.1,s*.26,0,7);ctx.fill()}
+ ctx.restore();
+}
+function updateStampPreview(){
+ if(!CAM)return;const el=CAM.wrap.querySelector("#cam-stamp");
+ const d=new Date();el.innerHTML="<b>"+d.toLocaleDateString()+" "+d.toLocaleTimeString()+"</b><br>"+wxShortLabel(WX_CACHE?WX_CACHE.data:null);
+}
+async function refreshCamWeather(){await getWeather(true);updateStampPreview()}
+
+/* ================= Photo annotate editor ================= */
+function openAnnotate(photo,onSave){
+ const img=new Image();img.onload=()=>render(img);img.src=photo.stampedUrl||photo.dataUrl;
+ function render(im){
+  const wrap=document.createElement("div");wrap.className="cam-wrap open";
+  const W=im.naturalWidth,H=im.naturalHeight;
+  wrap.innerHTML='<div class="ped-wrap"><div class="ped-canvas"><canvas id="ped-c"></canvas></div>'+
+   '<div class="ped-tools">'+
+   [["none",IC.camera],["arrow","<path d='M4 20 20 4M20 4h-7M20 4v7'/>"],["rect","<rect x='4' y='6' width='16' height='12' rx='1'/>"],["text",IC.type],["undo",IC.undo],["reset",IC.eraser]]
+    .map(([k,ic])=>'<button class="pt'+(k==="none"?" on":"")+'" data-t="'+k+'">'+svgi(ic)+"<span>"+t("tools_"+k)+"</span></button>").join("")+
+   '</div><div class="ped-actions"><button class="btn" id="ped-cancel" style="flex:1">'+t("cancel")+'</button><button class="btn primary" id="ped-save" style="flex:2">'+t("tools_save")+"</button></div></div>";
+  document.body.appendChild(wrap);
+  const cv=wrap.querySelector("#ped-c");const ctx=cv.getContext("2d");
+  cv.width=W;cv.height=H;ctx.drawImage(im,0,0);
+  let tool="none",strokes=[],cur=null,start=null;
+  const strokesLayer=()=>{ctx.clearRect(0,0,W,H);ctx.drawImage(im,0,0);
+   for(const s of strokes)drawStroke(ctx,s);
+   if(cur)drawStroke(ctx,cur)};
+  function drawStroke(c2,s){
+   c2.save();c2.strokeStyle="#ff3b30";c2.fillStyle="#ff3b30";c2.lineWidth=Math.max(3,W/300);c2.lineCap="round";
+   if(s.type==="arrow"){const dx=s.x2-s.x1,dy=s.y2-s.y1,len=Math.hypot(dx,dy)||1;const ux=dx/len,uy=dy/len;const ah=Math.max(10,W/40);
+    c2.beginPath();c2.moveTo(s.x1,s.y1);c2.lineTo(s.x2-ux*ah*.6,s.y2-uy*ah*.6);c2.stroke();
+    c2.beginPath();c2.moveTo(s.x2,s.y2);c2.lineTo(s.x2-ux*ah-uy*ah*.5,s.y2-uy*ah+ux*ah*.5);c2.lineTo(s.x2-ux*ah+uy*ah*.5,s.y2-uy*ah-ux*ah*.5);c2.closePath();c2.fill()}
+   else if(s.type==="rect"){c2.strokeRect(s.x1,s.y1,s.x2-s.x1,s.y2-s.y1)}
+   else if(s.type==="text"){const fs=Math.max(16,W/26);c2.font="700 "+fs+'px "Segoe UI",sans-serif';c2.fillText(s.text,s.x1,s.y1)}
+   c2.restore();
+  }
+  function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+  cv.style.touchAction="none";
+  cv.onpointerdown=e=>{if(tool==="none")return;e.preventDefault();cv.setPointerCapture(e.pointerId);const p=pos(e);
+   if(tool==="text"){const txt=prompt(t("text_prompt"));if(txt){strokes.push({type:"text",x1:p.x,y1:p.y,text:txt});strokesLayer()}return}
+   start=p;cur={type:tool,x1:p.x,y1:p.y,x2:p.x,y2:p.y}};
+  cv.onpointermove=e=>{if(!cur)return;const p=pos(e);cur.x2=p.x;cur.y2=p.y;strokesLayer()};
+  cv.onpointerup=()=>{if(cur){if(Math.abs(cur.x2-cur.x1)>4||Math.abs(cur.y2-cur.y1)>4)strokes.push(cur);cur=null;start=null;strokesLayer()}};
+  wrap.querySelectorAll(".pt").forEach(b=>b.onclick=()=>{
+   const k=b.dataset.t;
+   if(k==="undo"){strokes.pop();strokesLayer();return}
+   if(k==="reset"){strokes=[];strokesLayer();return}
+   tool=k;wrap.querySelectorAll(".pt").forEach(x=>x.classList.toggle("on",x===b))});
+  wrap.querySelector("#ped-cancel").onclick=()=>wrap.remove();
+  wrap.querySelector("#ped-save").onclick=()=>{
+   const out=document.createElement("canvas");out.width=W;out.height=H;out.getContext("2d").drawImage(cv,0,0);
+   const np=Object.assign({},photo,{dataUrl:out.toDataURL("image/jpeg",0.78),stampedUrl:out.toDataURL("image/jpeg",0.8)});
+   wrap.remove();onSave(np);
+  };
+ }
+}
+
+/* ================= Collage ================= */
+const COLLAGE_LAYOUTS=[
+ {id:"2h",cols:2,rows:1,label:"2 × 1"},{id:"2v",cols:1,rows:2,label:"1 × 2"},
+ {id:"3h",cols:3,rows:1,label:"3 × 1"},{id:"g4",cols:2,rows:2,label:"2 × 2"},
+ {id:"1+2",cols:2,rows:2,spans:[{c:2},{c:1},{c:1}]},{id:"1+3",cols:2,rows:2,spans:[{c:2},{c:1},{c:1},{c:1,r:1}]}
+];
+function openCollage(photos,onSave){
+ const m=openModal('<div class="m-head">'+t("collage_title")+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+  '<p class="hint" style="margin:2px 0 10px">'+t("tap_to_replace")+"</p>"+
+  '<div class="field"><label>'+t("collage_layout")+'</label><div class="chips" id="cl-layouts">'+COLLAGE_LAYOUTS.map(l=>'<button class="chip" data-l="'+l.id+'">'+l.label+"</button>").join("")+"</div></div>"+
+  '<div id="cl-grid" style="display:grid;gap:8px;margin-bottom:14px"></div>'+
+  '<button class="btn primary block" id="cl-go">'+t("collage_apply")+"</button></div>");
+ const grid=m.querySelector("#cl-grid");let layout=COLLAGE_LAYOUTS[0];const imgs=[];
+ Promise.all(photos.map(p=>loadImg(p.stampedUrl||p.dataUrl))).then(ims=>{ims.forEach(i=>imgs.push(i));renderGrid()});
+ function renderGrid(){
+  const n=layout.spans?layout.spans.length:(layout.cols*layout.rows);
+  grid.style.gridTemplateColumns="repeat("+layout.cols+",1fr)";
+  grid.style.gridAutoRows="90px";
+  let cells="";
+  for(let i=0;i<n;i++){
+   const sp=layout.spans?layout.spans[i]||{}:{};
+   const ph=imgs[i%imgs.length];
+   cells+='<div class="collage-cell" data-i="'+i+'" style="'+(sp.c>1?"grid-column:span 2;":"")+(sp.r?"grid-row:span 2;":"")+'">'+(ph?'<img src="'+ph.src+'">':"")+'<span class="cc-tag">'+(i+1)+"</span></div>";
+  }
+  grid.innerHTML=cells;
+  grid.querySelectorAll(".collage-cell").forEach(c=>c.onclick=()=>{
+   const i=+c.dataset.i;const input=document.createElement("input");input.type="file";input.accept="image/*";
+   input.onchange=async()=>{if(input.files[0]){const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(input.files[0])});imgs[i]=await loadImg(url);renderGrid()}};
+   input.click();
+  });
+ }
+ m.querySelectorAll("#cl-layouts .chip").forEach(c=>c.onclick=()=>{
+  m.querySelectorAll("#cl-layouts .chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");
+  layout=COLLAGE_LAYOUTS.find(l=>l.id===c.dataset.l);renderGrid()});
+ m.querySelector("#cl-layouts .chip").classList.add("on");
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelector("#cl-go").onclick=async()=>{
+  closeModal();
+  const TW=1600,gap=14;const n=layout.spans?layout.spans.length:layout.cols*layout.rows;
+  const cellW=(TW-gap*(layout.cols+1))/layout.cols;
+  const rows=layout.rows;const cellH=cellW*0.8;
+  const c=document.createElement("canvas");c.width=Math.round(TW);c.height=Math.round(cellH*rows+gap*(rows+1));
+  const ctx=c.getContext("2d");ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--surface2").trim()||"#eef1f4";ctx.fillRect(0,0,c.width,c.height);
+  for(let i=0;i<n;i++){
+   const sp=layout.spans?layout.spans[i]||{}:{};
+   const col=i%layout.cols;const row=Math.floor(i/layout.cols);
+   const cw=cellW*(sp.c>1?2:1)+ (sp.c>1?gap:0);const ch=cellH*(sp.r?2:1)+(sp.r?gap:0);
+   const x=gap+col*(cellW+gap);const y=gap+row*(cellH+gap);
+   const im=imgs[i%imgs.length];if(!im)continue;
+   const sc=Math.max(cw/im.naturalWidth,ch/im.naturalHeight);
+   const w=im.naturalWidth*sc,h=im.naturalHeight*sc;
+   ctx.save();ctx.beginPath();ctx.rect(x,y,cw,ch);ctx.clip();
+   ctx.drawImage(im,x+(cw-w)/2,y+(ch-h)/2,w,h);ctx.restore();
+  }
+  const dataUrl=c.toDataURL("image/jpeg",0.8);
+  onSave({id:uid(),dataUrl,stampedUrl:dataUrl,meta:photos[0]?photos[0].meta:buildPhotoMetaSync(),collage:true});
+ };
+}
+function buildPhotoMetaSync(){return{ts:new Date().toISOString(),code:null,icon:"cloud",moon:moonPhase(new Date())}}
+
+/* ================= New movement stepper ================= */
+let MV=null;
+function startMovement(preset){
+ MV={step:1,type:preset&&preset.type||null,mainId:preset&&preset.mainId||null,counterId:preset&&preset.counterId||null,
+    items:[],zoneId:null,note:"",photos:[],fromGallery:false,
+    share:{telegram:[],whatsapp:[],email:[]}};
+ openStepper();
+}
+function openStepper(){
+ const sh=document.createElement("div");sh.className="sheet";sh.id="mv-sheet";
+ sh.innerHTML='<div class="sh-head"><button class="iconbtn" id="mv-back">'+svgi(IC.chev_l)+'</button><div class="sh-title" id="mv-title"></div><button class="iconbtn" id="mv-close">'+svgi(IC.x)+'</button></div>'+
+  '<div class="steps">'+[1,2,3,4,5].map(i=>'<div class="st" id="mv-st'+i+'"></div>')+"</div>"+
+  '<div class="stepbar" id="mv-stepbar"></div>'+
+  '<div class="sh-body" id="mv-body"></div>'+
+  '<div class="sh-foot" id="mv-foot"></div>';
+ document.body.appendChild(sh);sh.classList.add("open");
+ sh.querySelector("#mv-close").onclick=()=>{confirmBox(t("confirm_leave"),t("unsaved"),()=>{sh.remove();MV=null;renderAll()})};
+ sh.querySelector("#mv-back").onclick=()=>{if(MV.step>1){MV.step--;renderStep()}else{sh.querySelector("#mv-close").click()}};
+ renderStep();
+}
+function mvStepGo(n){if(MV.step===1&&!MV.type){toast(t("need_type"),"err");return}if(MV.step===2&&(!MV.mainId||!MV.counterId)){toast(t("need_parties"),"err");return}if(MV.step===3&&!MV.items.some(i=>i.qty>0)){toast(t("need_items"),"err");return}MV.step=n;renderStep()}
+function renderStep(){
+ const sh=document.getElementById("mv-sheet");
+ [1,2,3,4,5].forEach(i=>sh.querySelector("#mv-st"+i).classList.toggle("on",i<=MV.step));
+ const titles={1:"step_type",2:"step_parties",3:"step_items",4:"step_context",5:"step_review"};
+ sh.querySelector("#mv-title").textContent=t(titles[MV.step]);
+ sh.querySelector("#mv-stepbar").innerHTML="<span>"+MV.step+" / 5</span>";
+ const body=sh.querySelector("#mv-body"),foot=sh.querySelector("#mv-foot");
+ if(MV.step===1)stepType(body,foot);
+ else if(MV.step===2)stepParties(body,foot);
+ else if(MV.step===3)stepItems(body,foot);
+ else if(MV.step===4)stepContext(body,foot);
+ else stepReview(body,foot);
+}
+/* --- step 1 --- */
+function stepType(body,foot){
+ body.innerHTML='<div class="bigchoice">'+
+ '<button class="bc in'+(MV.type==="in"?" sel":"")+'" id="bc-in">'+svgi(IC.arrow_down,2.2)+"<span>"+t("mv_in")+'<span class="bcd">'+t("mv_in_d")+"</span></span></button>"+
+ '<button class="bc out'+(MV.type==="out"?" sel":"")+'" id="bc-out">'+svgi(IC.arrow_up,2.2)+"<span>"+t("mv_out")+'<span class="bcd">'+t("mv_out_d")+"</span></span></button></div>";
+ body.querySelector("#bc-in").onclick=()=>{MV.type="in";renderStep()};
+ body.querySelector("#bc-out").onclick=()=>{MV.type="out";renderStep()};
+ foot.innerHTML='<button class="btn primary block" id="f-next">'+t("next")+"</button>";
+ foot.querySelector("#f-next").onclick=()=>mvStepGo(2);
+}
+/* --- step 2 --- */
+function stepParties(body,foot){
+ const list=S.entities;
+ body.innerHTML=
+ '<div class="field" style="padding:14px 16px 4px"><label>'+t("main_entity")+' — <span style="font-weight:500">'+t("main_entity_d")+"</span></label></div>"+
+ '<div class="card" style="margin:0 16px"><div class="card-b tight" id="sel-main"></div></div>'+
+ '<div class="field" style="padding:16px 16px 4px"><label>'+t("counterpart")+' — <span style="font-weight:500">'+t("counterpart_d")+"</span></label></div>"+
+ '<div class="card" style="margin:0 16px"><div class="card-b tight" id="sel-count"></div></div>'+
+ '<div style="padding:14px 16px"><div class="sect-title" style="margin-top:0">'+t("create_entity")+'</div><div class="row"><input class="input" id="q-ent" placeholder="'+t("entity_name_ph")+'"><button class="btn soft" id="q-add">'+t("add")+"</button></div></div>";
+ function pickList(el,sel,onPick){
+  el.innerHTML=list.map(e=>'<div class="sel-row'+(sel===e.id?" sel":"")+'" data-id="'+e.id+'"><div class="avatar" style="background:'+avatarColor(e.name)+'">'+initials(e.name)+'</div><div style="flex:1;min-width:0"><div style="font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(e.name)+'</div><div class="hint">'+esc(e.note||"")+'</div></div><div class="sr-check">'+svgi(IC.check)+"</div></div>").join("")||'<div class="empty">'+t("no_articles")+"</div>";
+  el.querySelectorAll(".sel-row").forEach(r=>r.onclick=()=>onPick(r.dataset.id));
+ }
+ pickList(body.querySelector("#sel-main"),MV.mainId,id=>{MV.mainId=id;renderStep()});
+ pickList(body.querySelector("#sel-count"),MV.counterId,id=>{MV.counterId=id;renderStep()});
+ body.querySelector("#q-add").onclick=()=>{
+  const name=body.querySelector("#q-ent").value.trim();if(!name)return;
+  const e={id:uid(),name,note:""};S.entities.push(e);save();
+  if(!MV.mainId)MV.mainId=e.id;else if(!MV.counterId)MV.counterId=e.id;
+  renderStep();toast(t("entity_created"));
+ };
+ foot.innerHTML='<button class="btn" id="f-back" style="flex:1">'+t("back")+'</button><button class="btn primary" style="flex:2" id="f-next">'+t("next")+"</button>";
+ foot.querySelector("#f-back").onclick=()=>{MV.step=1;renderStep()};
+ foot.querySelector("#f-next").onclick=()=>mvStepGo(3);
+}
+/* --- step 3 --- */
+function stepItems(body,foot){
+ const q=body.dataset.q||"";
+ body.innerHTML='<div style="padding:12px 16px 6px"><input class="input" id="it-q" placeholder="'+t("item_search_ph")+'" value="'+esc(q)+'"></div><div class="card" style="margin:0 16px"><div class="card-b tight" id="it-list"></div></div>'+
+ '<div id="it-sel" style="padding:8px 16px 0"></div>';
+ const listEl=body.querySelector("#it-list"),selEl=body.querySelector("#it-sel");
+ function match(a){const s=q.toLowerCase();return !s||a.name.toLowerCase().includes(s)||(a.code||"").toLowerCase().includes(s)}
+ function renderList(){
+  const arts=S.articles.filter(match).slice(0,40);
+  listEl.innerHTML=arts.map(a=>{const line=MV.items.find(i=>i.articleId===a.id);
+   return '<div class="item-line" data-id="'+a.id+'"><div class="il-info"><div class="il-name">'+esc(a.name)+'</div><div class="il-meta">'+esc(a.code||"")+(a.categoryId?" · "+esc(catName(a.categoryId)):"")+' · '+t(a.unit||"units_piece")+'</div></div>'+
+   (line?'<div class="qty-box"><button data-d="-1">−</button><input type="number" min="0" step="any" value="'+line.qty+'"><button data-d="1">+</button></div>':'<button class="btn sm soft" data-add>'+t("add")+"</button>")+"</div>"}).join("");
+  if(!arts.length)listEl.innerHTML='<div class="empty">'+esc(q?t("no_articles"):t("new_article"))+"</div>";
+  listEl.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{
+   const id=b.closest(".item-line").dataset.id;MV.items.push({articleId:id,qty:1});body.dataset.q=q;renderStep()});
+  listEl.querySelectorAll(".qty-box").forEach(box=>{
+   const id=box.closest(".item-line").dataset.id;const line=MV.items.find(i=>i.articleId===id);
+   const inp=box.querySelector("input");
+   inp.onchange=()=>{line.qty=Math.max(0,Number(inp.value)||0)};
+   box.querySelectorAll("button").forEach(b=>b.onclick=()=>{line.qty=Math.max(0,line.qty+Number(b.dataset.d));body.dataset.q=q;renderStep()});
+  });
+  body.querySelector("#it-q").oninput=e=>{body.dataset.q=e.target.value;stepItemsKeepFocus(body,foot,e.target.selectionStart)};
+ }
+ function stepItemsKeepFocus(b,f,pos){const val=b.querySelector("#it-q").value;stepItems(b,f);const inp=b.querySelector("#it-q");inp.value=val;inp.focus();try{inp.setSelectionRange(pos,pos)}catch(e){}}
+ body.querySelector("#it-q").oninput=e=>{body.dataset.q=e.target.value;stepItemsKeepFocus(body,foot,e.target.selectionStart)};
+ renderList();
+ foot.innerHTML='<button class="btn" id="f-back" style="flex:1">'+t("back")+'</button><button class="btn primary" style="flex:2" id="f-next">'+t("next")+"</button>";
+ foot.querySelector("#f-back").onclick=()=>{MV.step=2;renderStep()};
+ foot.querySelector("#f-next").onclick=()=>{MV.items=MV.items.filter(i=>i.qty>0);mvStepGo(4)};
+}
+/* --- step 4 --- */
+function stepContext(body,foot){
+ body.innerHTML='<div style="padding:14px 16px 4px"><b>'+t("context_title")+"</b></div>"+
+ '<div style="padding:10px 16px 0"><div class="field"><label>'+t("zone")+'</label><select class="select" id="ctx-zone"><option value="">'+t("none")+"</option>"+S.zones.map(z=>'<option value="'+z.id+'"'+(MV.zoneId===z.id?" selected":"")+">"+esc(z.name)+"</option>").join("")+'</select></div>'+
+ '<div class="row" style="align-items:center"><input class="input" id="ctx-newzone" placeholder="'+t("zone_name_ph")+'"><button class="btn sm soft" id="ctx-addzone" style="flex:none">'+t("add")+"</button></div></div>"+
+ '<div style="padding:10px 16px 0"><div class="field"><label>'+t("note")+'</label><textarea class="input" id="ctx-note">'+esc(MV.note||"")+"</textarea></div></div>"+
+ '<div style="padding:10px 16px 0"><div class="sect-title" style="margin-top:0">'+t("add_photo")+'</div><div class="row"><button class="btn soft" id="ctx-cam">'+svgi(IC.camera)+t("take_photo")+'</button><button class="btn" id="ctx-gal">'+svgi(IC.img)+t("from_gallery")+'</button><input type="file" accept="image/*" multiple hidden id="ctx-file"></div>'+
+ '<div id="ctx-photos" style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px"></div></div>';
+ const zoneSel=body.querySelector("#ctx-zone");zoneSel.onchange=()=>MV.zoneId=zoneSel.value||null;
+ body.querySelector("#ctx-addzone").onclick=()=>{
+  const name=body.querySelector("#ctx-newzone").value.trim();if(!name)return;
+  const z={id:uid(),name,entityId:MV.mainId};S.zones.push(z);save();MV.zoneId=z.id;renderStep();
+ };
+ body.querySelector("#ctx-note").oninput=e=>MV.note=e.target.value;
+ body.querySelector("#ctx-cam").onclick=()=>openCamera({mode:S.settings.scanDefault?"scan":"photo",onDone:photos=>{MV.photos.push(...photos);renderStep()}});
+ body.querySelector("#ctx-gal").onclick=()=>body.querySelector("#ctx-file").click();
+ body.querySelector("#ctx-file").onchange=e=>{[...e.target.files].slice(0,6).forEach(f=>fileToMovementPhoto(f));e.target.value=""};
+ renderPhotoThumbs(body);
+ foot.innerHTML='<button class="btn" id="f-back" style="flex:1">'+t("back")+'</button><button class="btn primary" style="flex:2" id="f-next">'+t("next")+"</button>";
+ foot.querySelector("#f-back").onclick=()=>{MV.step=3;renderStep()};
+ foot.querySelector("#f-next").onclick=()=>mvStepGo(5);
+}
+function fileToMovementPhoto(file){
+ const fr=new FileReader();
+ fr.onload=async()=>{const img=await loadImg(fr.result);await finishPhotoInto(img,S.settings.scanDefault?"scan":"photo")};
+ fr.readAsDataURL(file);
+}
+async function finishPhotoInto(img,mode){
+ const c=document.createElement("canvas");const MAX=1600;
+ const sc=Math.min(1,MAX/Math.max(img.naturalWidth,img.naturalHeight));
+ c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
+ c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+ if(mode==="scan")applyScanFilter(c);
+ const meta=await buildPhotoMeta();
+ const dataUrl=c.toDataURL("image/jpeg",0.72);
+ const photo={id:uid(),dataUrl,meta,mode};
+ if(S.settings.stamp)stampCanvas(c,meta);
+ photo.stampedUrl=c.toDataURL("image/jpeg",0.8);
+ openAnnotate(photo,p=>{MV.photos.push(p);renderStep()});
+}
+function renderPhotoThumbs(body){
+ const el=body.querySelector("#ctx-photos");if(!el)return;
+ el.innerHTML=MV.photos.map((p,i)=>'<div style="position:relative;width:86px;height:86px;border-radius:12px;overflow:hidden;border:1px solid var(--border)"><img src="'+p.stampedUrl+'" style="width:100%;height:100%;object-fit:cover">'+
+  '<div style="position:absolute;bottom:0;left:0;right:0;display:flex;background:rgba(0,0,0,.55)">'+
+  '<button class="iconbtn" data-ann="'+i+'" style="color:#fff;flex:1;height:30px;width:auto">'+svgi(IC.edit,2)+'</button>'+
+  (i>=1?'<button class="iconbtn" data-coll="'+i+'" style="color:#fff;flex:1;height:30px;width:auto">'+svgi(IC.grid,2)+"</button>":"")+
+  '<button class="iconbtn" data-del="'+i+'" style="color:#ff9b9b;flex:1;height:30px;width:auto">'+svgi(IC.trash,2)+"</button></div></div>").join("");
+ if(MV.photos.length>=2)el.insertAdjacentHTML("beforeend",'<button class="btn sm" id="ctx-collage" style="align-self:center">'+svgi(IC.grid)+t("collage")+"</button>");
+ el.querySelectorAll("[data-ann]").forEach(b=>b.onclick=()=>{const i=+b.dataset.ann;openAnnotate(MV.photos[i],p=>{MV.photos[i]=p;renderStep()})});
+ el.querySelectorAll("[data-coll]").forEach(b=>b.onclick=()=>{const i=+b.dataset.coll;openCollage(MV.photos.slice(0,i+1),p=>{MV.photos=MV.photos.slice(0,i+1);MV.photos[i]=p;renderStep()})});
+ el.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{MV.photos.splice(+b.dataset.del,1);renderStep()});
+ const cb=el.querySelector("#ctx-collage");if(cb)cb.onclick=()=>openCollage(MV.photos,p=>{MV.photos=[p];renderStep()});
+}
+/* --- step 5 --- */
+function stepReview(body,foot){
+ const from=MV.type==="out"?MV.mainId:MV.counterId;
+ const to=MV.type==="out"?MV.counterId:MV.mainId;
+ const itemsHtml=MV.items.map(i=>'<tr><td class="l">'+esc(artName(i.articleId))+'</td><td class="l">'+esc((byId(S.articles,i.articleId)||{}).code||"")+'</td><td>'+fmtQty(i.qty)+"</td></tr>").join("");
+ body.innerHTML='<div style="padding:14px 16px 0"><b>'+t("review_title")+"</b></div>"+
+ '<div class="card" style="margin:12px 16px 0"><div class="card-b">'+
+  '<div class="row" style="align-items:center;text-align:center">'+
+   '<div><div class="tag '+(MV.type==="in"?"in":"out")+'" style="margin-bottom:6px">'+t(MV.type==="in"?"mv_in":"mv_out")+'</div><div style="font-weight:680">'+esc(entName(from))+'</div><div class="hint">'+t("detail_giver")+"</div></div>"+
+   '<div style="flex:0 0 auto;color:var(--muted)">'+svgi(IC.chev_r)+'</div>'+
+   '<div><div style="height:22px"></div><div style="font-weight:680">'+esc(entName(to))+'</div><div class="hint">'+t("detail_receiver")+"</div></div></div>"+
+  '<div class="divider"></div><div class="hint">'+t("detail_zone")+" : "+esc(MV.zoneId?zoneName(MV.zoneId):"—")+(MV.photos.length?" · "+MV.photos.length+" 📷":"")+"</div></div></div>"+
+ '<div style="padding:12px 16px 0" class="sect-title">'+t("review_items")+'</div>'+
+ '<div class="card" style="margin:0 16px"><div class="tbl-wrap" style="border:none"><table class="tbl"><thead><tr><th class="l">'+t("col_article")+'</th><th class="l">'+t("code")+'</th><th>'+t("qty")+"</th></tr></thead><tbody>"+itemsHtml+"</tbody></table></div></div>"+
+ (MV.note?'<div style="padding:12px 16px 0"><div class="hint" style="font-style:italic">“'+esc(MV.note)+'”</div></div>':"")+
+ '<div style="padding:14px 16px 4px" class="sect-title">'+t("share_before")+'</div><div id="share-zone" style="padding:0 16px"></div>';
+ renderShareZone(body.querySelector("#share-zone"));
+ foot.innerHTML='<button class="btn" id="f-back" style="flex:1">'+t("back")+'</button><button class="btn primary" style="flex:2.4" id="f-validate">'+t("validate_movement")+"</button>";
+ foot.querySelector("#f-back").onclick=()=>{MV.step=4;renderStep()};
+ foot.querySelector("#f-validate").onclick=validateMovement;
+}
+function renderShareZone(el){
+ const C=S.settings.contacts;
+ el.innerHTML=["telegram","whatsapp","email"].map(pl=>{
+  const list=C[pl]||[];
+  return '<div class="card" style="margin-bottom:10px"><div class="card-h">'+svgi(pl==="telegram"?IC.tg:pl==="whatsapp"?IC.wa:IC.mail)+t("platform_"+pl)+'<div class="spacer"></div><button class="linklike" data-addc="'+pl+'">'+svgi(IC.plus)+t("add_contact")+"</button></div>"+
+  (list.length?'<div class="card-b tight">'+list.map((c,ci)=>'<label class="list-item" style="cursor:pointer"><div class="switch"><input type="checkbox" data-pl="'+pl+'" data-ci="'+ci+'"'+(MV.share[pl].includes(c.v)?" checked":"")+'><div class="tr"></div></div><div class="li-main"><div class="li-title">'+esc(c.n)+'</div><div class="li-sub">'+esc(c.v)+"</div></div></label>").join("")+"</div>"
+  :'<div class="card-b hint">'+t("no_contacts")+"</div>")+"</div>";
+ }).join("")||"";
+ el.querySelectorAll("[data-addc]").forEach(b=>b.onclick=()=>addContactModal(b.dataset.addc,()=>renderStep()));
+ el.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.onchange=()=>{
+  const pl=cb.dataset.pl,c=C[pl][+cb.dataset.ci];
+  if(cb.checked){if(!MV.share[pl].includes(c.v))MV.share[pl].push(c.v)}
+  else MV.share[pl]=MV.share[pl].filter(v=>v!==c.v);
+ });
+}
+function addContactModal(pl,after){
+ const m=openModal('<div class="m-head">'+t("add_contact")+' — '+t("platform_"+pl)+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+ '<div class="field"><label>'+t("contact_name")+'</label><input class="input" id="ct-n"></div>'+
+ '<div class="field"><label>'+(pl==="whatsapp"?t("contact_phone"):pl==="telegram"?t("contact_chat"):t("contact_email"))+'</label><input class="input" id="ct-v"></div>'+
+ '<button class="btn primary block" id="ct-save">'+t("save")+"</button></div>");
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelector("#ct-save").onclick=()=>{
+  const n=m.querySelector("#ct-n").value.trim(),v=m.querySelector("#ct-v").value.trim();if(!n||!v)return;
+  S.settings.contacts[pl].push({n,v});save();closeModal();if(after)after();renderAll();
+ };
+}
+function movementText(mv){
+ const L=[t("notif_title")+" — "+t(mv.type==="in"?"mv_in":"mv_out"),
+ "📅 "+fmtDT(mv.ts),
+ "🔁 "+entName(mv.fromId)+" → "+entName(mv.toId)];
+ if(mv.zoneId)L.push("📍 "+zoneName(mv.zoneId));
+ L.push("");
+ mv.items.forEach(i=>L.push("• "+artName(i.articleId)+" : "+fmtQty(i.qty)+" "+t((byId(S.articles,i.articleId)||{}).unit||"units_piece")));
+ if(mv.note)L.push("\n📝 "+mv.note);
+ L.push("","— Stokio");
+ return L.join("\n");
+}
+function validateMovement(){
+ if(!MV.type||!MV.mainId||!MV.counterId||!MV.items.some(i=>i.qty>0)){toast(t("required_missing",{f:""}),"err");return}
+ const from=MV.type==="out"?MV.mainId:MV.counterId;
+ const to=MV.type==="out"?MV.counterId:MV.mainId;
+ const mv={id:uid(),ts:new Date().toISOString(),type:MV.type,fromId:from,toId:to,zoneId:MV.zoneId||null,note:MV.note||"",photos:MV.photos,items:MV.items.map(i=>({articleId:i.articleId,qty:i.qty}))};
+ S.movements.push(mv);clearStockCache();save();
+ const txt=movementText(mv);
+ sendNotifications(MV.share,txt,mv.photos);
+ const sh=document.getElementById("mv-sheet");if(sh)sh.remove();
+ MV=null;renderAll();showView("journal");
+ toast(t("movement_saved"));
+}
+function sendNotifications(share,txt,photos){
+ const open=u=>{const a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove()};
+ if(share.whatsapp&&share.whatsapp.length){
+  share.whatsapp.forEach(v=>{const ph=v.replace(/[^0-9]/g,"");open("https://wa.me/"+ph+"?text="+encodeURIComponent(txt))});
+ }
+ if(share.email&&share.email.length){
+  open("mailto:"+share.email.join(",")+"?subject="+encodeURIComponent(t("notif_title"))+"&body="+encodeURIComponent(txt));
+ }
+ if(share.telegram&&share.telegram.length){
+  share.telegram.forEach(chat=>sendTelegramMessage(chat,txt).then(ok=>toast(ok?t("sent_ok"):t("notify_fail"),ok?"":"err")));
+ }
+}
+async function sendTelegramMessage(chat,text){
+ try{
+  const r=await fetch("https://api.telegram.org/bot"+S.settings.tg.token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chat,text})});
+  const j=await r.json();return j.ok;
+ }catch(e){return false}
+}
+
+/* ================= Reports ================= */
+const SUM_COLS=[
+ {k:"code",l:"col_code"},{k:"article",l:"col_article"},{k:"unit",l:"col_unit"},{k:"cat",l:"col_cat"},{k:"zone",l:"col_zone"},
+ {k:"initial",l:"col_initial"},{k:"out",l:"col_out",group:1},{k:"total_out",l:"col_total_out"},{k:"in",l:"col_in",group:1},{k:"total_in",l:"col_total_in"},{k:"final",l:"col_final"}
+];
+const CHR_COLS=[{k:"date",l:"tpl_date"},{k:"type",l:"tpl_type"},{k:"counterpart",l:"col_counterpart"},{k:"detail",l:"col_detail"},{k:"out",l:"col_out"},{k:"in",l:"col_in"},{k:"running",l:"col_running"}];
+function colPrefs(type,def){
+ if(!S.settings.reportCols[type])S.settings.reportCols[type]=def.map(c=>({k:c.k,on:true}));
+ return S.settings.reportCols[type];
+}
+let RF=null;
+function defaultRF(){
+ if(S.settings.lastFilters)return JSON.parse(JSON.stringify(S.settings.lastFilters));
+ return{period:defaultPeriod(),rtype:"summary",entity:"",article:"",cat:"",zone:"",mvtype:"both",gran:"movement",subcols:true};
+}
+function saveRF(){S.settings.lastFilters=JSON.parse(JSON.stringify(RF));save()}
+
+function renderReports(){
+ RF=defaultRF();
+ const v=document.getElementById("view-reports");
+ v.innerHTML='<div class="container">'+
+ '<div class="sect-title" style="margin-top:6px">'+t("reports_title")+'</div>'+
+ '<div class="filterbar">'+
+  '<div class="chips" id="rp-types">'+[["summary",IC.box],["chrono",IC.list],["balances",IC.balance]].map(([k,ic])=>'<button class="chip'+(RF.rtype===k?" on":"")+'" data-r="'+k+'">'+svgi(ic)+t("rt_"+k)+"</button>").join("")+"</div>"+
+  '<div style="margin-top:12px"><div class="hint" style="margin-bottom:6px;font-weight:640">'+t("period")+'</div><div id="rp-period"></div></div>'+
+  '<div class="divider"></div>'+
+  '<div id="rp-scopes"></div>'+
+  '<div class="fsummary" id="rp-sum"></div>'+
+  '<div class="row" style="margin-top:12px"><button class="btn" id="rp-colsbtn" style="flex:1">'+svgi(IC.grid)+t("columns")+'</button><button class="btn primary" id="rp-go" style="flex:2">'+svgi(IC.chart)+t("generate")+"</button></div>"+
+  '<p class="hint" style="margin:10px 2px 0">'+t("print_hint")+"</p></div>"+
+ '<div id="rp-out"></div></div>';
+ v.querySelectorAll("#rp-types .chip").forEach(c=>c.onclick=()=>{RF.rtype=c.dataset.r;v.querySelectorAll("#rp-types .chip").forEach(x=>x.classList.toggle("on",x===c));renderScopes();updateSummary()});
+ periodPickerUI(v.querySelector("#rp-period"),RF.period).subscribe=()=>{};
+ v.querySelector("#rp-period").addEventListener("change",updateSummary);
+ renderScopes();
+ v.querySelector("#rp-colsbtn").onclick=openColumnEditor;
+ v.querySelector("#rp-go").onclick=()=>{collectPeriod();saveRF();generateReport()};
+ updateSummary();
+ function collectPeriod(){
+  const pp=v.querySelector("#rp-period");
+  pp.querySelectorAll("select[data-k]").forEach(s=>{RF.period[s.dataset.k]=isNaN(Number(s.value))?s.value:Number(s.value)});
+  const on=v.querySelector("#pp-modes .chip.on");if(on)RF.period.mode=on.dataset.m;
+ }
+ function renderScopes(){
+  const sc=v.querySelector("#rp-scopes");
+  const entOpts='<option value="">'+t("any_entity")+"</option>"+S.entities.map(e=>'<option value="'+e.id+'"'+(RF.entity===e.id?" selected":"")+">"+esc(e.name)+"</option>").join("");
+  const artOpts='<option value="">'+t("any_article")+"</option>"+S.articles.map(a=>'<option value="'+a.id+'"'+(RF.article===a.id?" selected":"")+">"+esc(a.name)+"</option>").join("");
+  const catOpts='<option value="">'+t("all")+"</option>"+S.categories.map(c=>'<option value="'+c.id+'"'+(RF.cat===c.id?" selected":"")+">"+esc(c.name)+"</option>").join("");
+  const zoneOpts='<option value="">'+t("any_zone")+"</option>"+S.zones.map(z=>'<option value="'+z.id+'"'+(RF.zone===z.id?" selected":"")+">"+esc(z.name)+"</option>").join("");
+  sc.innerHTML='<div class="row"><div class="field"><label>'+t("scope_entity")+'</label><select class="select" data-f="entity">'+entOpts+"</select></div>"+
+  '<div class="field"><label>'+t("scope_category")+'</label><select class="select" data-f="cat">'+catOpts+"</select></div></div>"+
+  '<div class="row"><div class="field"><label>'+t("scope_article")+'</label><select class="select" data-f="article">'+artOpts+"</select></div>"+
+  '<div class="field"><label>'+t("scope_zone")+'</label><select class="select" data-f="zone">'+zoneOpts+"</select></div></div>"+
+  (RF.rtype==="chrono"?'<div class="row"><div class="field"><label>'+t("granularity")+'</label><select class="select" data-f="gran">'+[["movement","g_movement"],["day","g_day"],["week","g_week"],["month","g_month"]].map(([k,l])=>'<option value="'+k+'"'+(RF.gran===k?" selected":"")+">"+t(l)+"</option>").join("")+"</select></div>"+
+  '<div class="field"><label>'+t("scope_type")+'</label><select class="select" data-f="mvtype">'+[["both","any_type"],["out","mv_out"],["in","mv_in"]].map(([k,l])=>'<option value="'+k+'"'+(RF.mvtype===k?" selected":"")+">"+t(l)+"</option>").join("")+"</select></div></div>":"");
+  sc.querySelectorAll("select[data-f]").forEach(s=>s.onchange=()=>{RF[s.dataset.f]=s.value;updateSummary()});
+ }
+ function updateSummary(){
+  const el=v.querySelector("#rp-sum");
+  const e=RF.entity?entName(RF.entity):t("any_entity");
+  el.innerHTML=svgi(IC.filter)+" <b>"+esc(e)+"</b> · <b>"+esc(RF.rtype==="summary"?t("rt_summary"):RF.rtype==="chrono"?t("rt_chrono"):t("rt_balances"))+"</b>";
+ }
+ function generateReport(){
+  collectPeriod();
+  const range=periodRange(RF.period);
+  const mv=movementsIn(range).filter(m=>{
+   if(RF.entity&&m.fromId!==RF.entity&&m.toId!==RF.entity)return false;
+   if(RF.mvtype==="out"&&m.fromId!==RF.entity)return false;
+   if(RF.mvtype==="in"&&m.toId!==RF.entity)return false;
+   if(RF.zone&&m.zoneId!==RF.zone)return false;
+   return true;
+  });
+  let arts=S.articles.filter(a=>(!RF.cat||a.categoryId===RF.cat)&&(!RF.article||a.id===RF.article));
+  const html=RF.rtype==="summary"?buildSummary(range,mv,arts):RF.rtype==="chrono"?buildChrono(range,mv,arts):buildBalances(range,mv,arts);
+  const out=v.querySelector("#rp-out");
+  if(!html){out.innerHTML='<div class="card"><div class="empty">'+t("report_empty")+"</div></div>";return}
+  out.innerHTML=html+
+  '<div class="row" style="margin-top:12px"><button class="btn soft" id="rp-pdf" style="flex:1">'+svgi(IC.dl)+t("share_pdf")+'</button><button class="btn" id="rp-csv" style="flex:1">'+svgi(IC.dl)+t("share_csv")+'</button><button class="btn" id="rp-share" style="flex:1">'+svgi(IC.share)+t("share")+"</button></div>";
+  out.querySelector("#rp-pdf").onclick=()=>printReport();
+  out.querySelector("#rp-csv").onclick=()=>exportCSV();
+  out.querySelector("#rp-share").onclick=()=>shareReportText();
+  out.scrollIntoView({behavior:"smooth"});
+ }
+}
+
+/* ---- summary ---- */
+function sumData(range,mv,arts){
+ const E=RF.entity||null;
+ const rows=arts.map(a=>{
+  const ini=stockOfAll(a.id,range.startMs,E);
+  let out=0,inn=0;const outs={},ins={};const zones=new Set();
+  for(const m of mv){
+   if(E&&m.fromId!==E&&m.toId!==E)continue;
+   if(m.zoneId)zones.add(m.zoneId);
+   for(const it of m.items){
+    if(it.articleId!==a.id)continue;
+    if(!E||m.fromId===E){out+=it.qty;outs[m.toId]=(outs[m.toId]||0)+it.qty}
+    if(!E||m.toId===E){inn+=it.qty;ins[m.fromId]=(ins[m.fromId]||0)+it.qty}
+   }
+  }
+  return{a,ini,out,inn,outs,ins,zones:[...zones],fin:ini+inn-out};
+ }).filter(r=>r.ini||r.out||r.inn||r.fin);
+ return rows;
+}
+function stockOfAll(articleId,beforeMs,entityId){
+ if(entityId)return stockOf(entityId,articleId,beforeMs);
+ const ents={};let s=0;
+ for(const m of S.movements){
+  if(beforeMs!=null&&new Date(m.ts).getTime()>=beforeMs)break;
+  for(const it of m.items){
+   if(it.articleId!==articleId)continue;
+   ents[m.toId]=(ents[m.toId]||0)+it.qty;ents[m.fromId]=(ents[m.fromId]||0)-it.qty;
+  }
+ }
+ for(const e in ents)s+=Math.max(0,ents[e]);
+ return s;
+}
+function buildSummary(range,mv,arts){
+ const prefs=colPrefs("summary",SUM_COLS).filter(c=>c.on);
+ const rows=sumData(range,mv,arts);
+ if(!rows.length)return null;
+ const subs=RF.subcols;
+ const counterOut=new Set(),counterIn=new Set();
+ rows.forEach(r=>{Object.keys(r.outs).forEach(k=>counterOut.add(k));Object.keys(r.ins).forEach(k=>counterIn.add(k))});
+ const hasGroup=prefs.some(c=>c.k==="out"||c.k==="in");
+ let head1="",head2="",colCount=0;
+ const th=(l,rspan)=>"<th"+(rspan?' rowspan="'+rspan+'"':"")+">"+l+"</th>";
+ prefs.forEach(c=>{
+  if(c.k==="out"&&subs&&hasGroup&&counterOut.size){head1+=th(t("col_out"),2);head2+=counterOut.size>1?["<th colspan='"+counterOut.size+"'>"+t("detail")+"</th>","<th>"+t("total")+"</th>"].join(""):"";colCount+=counterOut.size+1}
+  else if(c.k==="in"&&subs&&hasGroup&&counterIn.size){head1+=th(t("col_in"),2);head2+=counterIn.size>1?["<th colspan='"+counterIn.size+"'>"+t("detail")+"</th>","<th>"+t("total")+"</th>"].join(""):"";colCount+=counterIn.size+1}
+  else{head1+=th(t(c.l),subs&&(c.k==="out"||c.k==="in")&&hasGroup?1:2);colCount++}
+ });
+ const rowHtml=r=>{
+  let h="";
+  prefs.forEach(c=>{
+   if(c.k==="code")h+='<td class="l sub">'+esc(r.a.code||"")+"</td>";
+   else if(c.k==="article")h+='<td class="l"><b>'+esc(r.a.name)+"</b></td>";
+   else if(c.k==="unit")h+="<td>"+t(r.a.unit||"units_piece")+"</td>";
+   else if(c.k==="cat")h+='<td class="l sub">'+esc(catName(r.a.categoryId))+"</td>";
+   else if(c.k==="zone")h+='<td class="l sub">'+esc(r.zones.map(zoneName).join(", ")||"—")+"</td>";
+   else if(c.k==="initial")h+="<td>"+fmtQty(r.ini)+"</td>";
+   else if(c.k==="out"){if(subs&&counterOut.size){[...counterOut].forEach(e=>h+="<td>"+(r.outs[e]?fmtQty(r.outs[e]):"·")+"</td>")}h+="<td><b>"+fmtQty(r.out)+"</b></td>"}
+   else if(c.k==="total_out")h+="<td><b>"+fmtQty(r.out)+"</b></td>";
+   else if(c.k==="in"){if(subs&&counterIn.size){[...counterIn].forEach(e=>h+="<td>"+(r.ins[e]?fmtQty(r.ins[e]):"·")+"</td>")}h+="<td><b>"+fmtQty(r.inn)+"</b></td>"}
+   else if(c.k==="total_in")h+="<td><b>"+fmtQty(r.inn)+"</b></td>";
+   else if(c.k==="final")h+="<td><b>"+fmtQty(r.fin)+"</b></td>";
+  });
+  return "<tr>"+h+"</tr>";
+ };
+ let totals={ini:0,out:0,inn:0,fin:0};rows.forEach(r=>{totals.ini+=r.ini;totals.out+=r.out;totals.inn+=r.inn;totals.fin+=r.fin});
+ let trow="<tr class='total'>";
+ prefs.forEach(c=>{
+  if(c.k==="article")trow+="<td class='l'>"+t("total")+"</td>";
+  else if(c.k==="initial")trow+="<td>"+fmtQty(totals.ini)+"</td>";
+  else if(c.k==="total_out"||c.k==="out")trow+="<td>"+fmtQty(totals.out)+"</td>";
+  else if(c.k==="total_in"||c.k==="in")trow+="<td>"+fmtQty(totals.inn)+"</td>";
+  else if(c.k==="final")trow+="<td>"+fmtQty(totals.fin)+"</td>";
+  else trow+="<td></td>";
+ });
+ trow+="</tr>";
+ const subHeads=(subs&&(counterOut.size>1||counterIn.size>1))?"<tr>"+head2+"</tr>":"";
+ return '<div class="card"><div class="card-h">'+svgi(IC.box)+esc(reportTitle())+"</div><div class=\"card-b\"><div class='tbl-wrap'><table class='tbl'><thead>"+head1+subHeads+"</thead><tbody>"+rows.map(rowHtml).join("")+trow+"</tbody></table></div></div></div>";
+}
+function reportTitle(){
+ return t("report_for")+" "+(RF.entity?entName(RF.entity):t("report_all_entities"))+" — "+periodLabel(RF.period);
+}
+/* ---- chrono ---- */
+function buildChrono(range,mv,arts){
+ const prefs=colPrefs("chrono",CHR_COLS).filter(c=>c.on);
+ const E=RF.entity||null;
+ const artSet=new Set(arts.map(a=>a.id));
+ const filtered=mv.filter(m=>m.items.some(i=>artSet.has(i.articleId)));
+ if(!filtered.length)return null;
+ let rows=[];
+ const grp=RF.gran;
+ if(grp==="movement"){
+  rows=filtered.map(m=>{
+   const out=m.items.filter(i=>artSet.has(i.articleId)).reduce((s,i)=>s+(E?(m.fromId===E?i.qty:0):i.qty),0);
+   const inn=m.items.filter(i=>artSet.has(i.articleId)).reduce((s,i)=>s+(E?(m.toId===E?i.qty:0):i.qty),0);
+   return{key:fmtD(m.ts)+" "+fmtT(m.ts),type:m.type,counter:E?(m.fromId===E?entName(m.toId):entName(m.fromId)):entName(m.fromId)+" → "+entName(m.toId),
+    detail:m.items.filter(i=>artSet.has(i.articleId)).map(i=>artName(i.articleId)+" "+fmtQty(i.qty)).join(", "),out,inn,ts:new Date(m.ts)};
+  });
+ }else{
+  const buckets=new Map();
+  filtered.forEach(m=>{
+   let k,label;
+   const d=new Date(m.ts);
+   if(grp==="day"){k=ymd(d);label=fmtD(d)}
+   else if(grp==="week"){const w=isoWeek(d);k=w.year+"-W"+w.week;label=t("week_n",{n:w.week})+" · "+w.year}
+   else{k=d.getFullYear()+"-"+d.getMonth();label=monthName(d.getMonth())+" "+d.getFullYear()}
+   if(!buckets.has(k))buckets.set(k,{key:label,ts:new Date(d.getFullYear(),d.getMonth(),d.getDate()),out:0,inn:0});
+   const b=buckets.get(k);
+   m.items.forEach(i=>{if(!artSet.has(i.articleId))return;
+    if(!E||m.fromId===E)b.out+=i.qty;
+    if(!E||m.toId===E)b.inn+=i.qty});
+  });
+  rows=[...buckets.values()].sort((a,b)=>a.ts-b.ts);
+ }
+ let running=RF.article?(E?stockOf(E,RF.article,range.startMs):stockOfAll(RF.article,range.startMs,null)):(E?null:null);
+ let h1="<tr>";prefs.forEach(c=>h1+="<th>"+t(c.l)+"</th>");h1+="</tr>";
+ const body=rows.map(r=>{
+  if(running!=null){running=running+r.inn-r.out;r.running=running}
+  let h="<tr>";
+  prefs.forEach(c=>{
+   if(c.k==="date")h+='<td class="l">'+esc(r.key)+"</td>";
+   else if(c.k==="type")h+='<td class="l">'+(r.type?'<span class="tag '+(r.type==="in"?"in":"out")+'">'+t(r.type==="in"?"mv_in":"mv_out")+"</span>":"—")+"</td>";
+   else if(c.k==="counterpart")h+='<td class="l">'+esc(r.counter||"—")+"</td>";
+   else if(c.k==="detail")h+='<td class="l sub">'+esc(r.detail||"—")+"</td>";
+   else if(c.k==="out")h+="<td>"+(r.out?fmtQty(r.out):"·")+"</td>";
+   else if(c.k==="in")h+="<td>"+(r.inn?fmtQty(r.inn):"·")+"</td>";
+   else if(c.k==="running")h+="<td><b>"+(r.running!=null?fmtQty(r.running):"—")+"</b></td>";
+  });
+  return h+"</tr>";
+ }).join("");
+ let tOut=0,tIn=0;rows.forEach(r=>{tOut+=r.out;tIn+=r.inn});
+ let trow="<tr class='total'><td class='l' colspan='"+Math.max(1,prefs.findIndex(c=>c.k==="out"))+"'>"+t("total")+"</td>";
+ let seen=false;
+ prefs.forEach(c=>{if(c.k==="out"){trow+="<td>"+fmtQty(tOut)+"</td>";seen=true}else if(c.k==="in"){trow+="<td>"+fmtQty(tIn)+"</td>";seen=true}else if(!seen)trow+=""});
+ trow+="</tr>";
+ return '<div class="card"><div class="card-h">'+svgi(IC.list)+esc(reportTitle())+"</div><div class='card-b'><div class='tbl-wrap'><table class='tbl'><thead>"+h1+"</thead><tbody>"+body+trow+"</tbody></table></div></div></div>";
+}
+/* ---- balances ---- */
+function buildBalances(range,mv,arts){
+ const lenders=RF.entity?[RF.entity]:S.entities.map(e=>e.id);
+ const artSet=new Set(arts.map(a=>a.id));
+ const endMs=range.endMs;
+ let html="";
+ let any=false;
+ for(const L of lenders){
+  const holders=new Set();
+  mv.forEach(m=>{if(m.fromId===L)holders.add(m.toId);if(m.toId===L)holders.add(m.fromId)});
+  if(!holders.size)continue;
+  const data=arts.map(a=>{
+   const cols=[...holders].map(h=>({h,q:loanBalance(L,h,a.id,endMs)})).filter(c=>c.q!==0);
+   return{a,cols,total:cols.reduce((s,c)=>s+c.q,0)};
+  }).filter(r=>r.cols.length);
+  if(!data.length)continue;
+  any=true;
+  let h1="<tr><th class='l'>"+t("col_article")+"</th><th class='l'>"+t("col_code")+"</th>"+[...holders].map(h=>"<th>"+esc(entName(h))+"</th>").join("")+"<th><b>"+t("total")+"</b></th></tr>";
+  const body=data.map(r=>"<tr><td class='l'><b>"+esc(r.a.name)+"</b></td><td class='l sub'>"+esc(r.a.code||"")+"</td>"+r.cols.map(c=>"<td>"+fmtQty(c.q)+"</td>").join("")+"<td><b>"+fmtQty(r.total)+"</b></td></tr>").join("");
+  let grand=0;data.forEach(r=>grand+=r.total);
+  const trow="<tr class='grand'><td class='l' colspan='2'>"+t("total")+"</td>"+[...holders].map(h=>{const s=data.reduce((x,r)=>x+(r.cols.find(c=>c.h===h)||{q:0}).q,0);return"<td>"+fmtQty(s)+"</td>"}).join("")+"<td>"+fmtQty(grand)+"</td></tr>";
+  html+='<div class="card"><div class="card-h">'+svgi(IC.balance)+esc(t("report_for")+" "+entName(L))+'<div class="spacer"></div><span class="tag accent">'+periodLabel(RF.period)+"</span></div>"+
+  '<div class="card-b"><p class="hint" style="margin:0 0 10px">'+t("balances_intro")+"</p><div class='tbl-wrap'><table class='tbl'><thead>"+h1+"</thead><tbody>"+body+trow+"</tbody></table></div></div></div>";
+ }
+ return any?html:null;
+}
+/* ---- column editor ---- */
+function openColumnEditor(){
+ const type=RF.rtype==="summary"?"summary":"chrono";
+ const def=type==="summary"?SUM_COLS:CHR_COLS;
+ const prefs=colPrefs(type,def);
+ const m=openModal('<div class="m-head">'+t("columns")+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+ '<p class="hint" style="margin:0 0 8px">'+t("columns_d")+"</p>"+
+ '<label class="list-item" style="border-top:1px solid var(--border)"><span class="cn" style="font-weight:640">'+t("subcols")+'</span><span class="switch"><input type="checkbox" id="ce-sub"'+(RF.subcols?" checked":"")+'><div class="tr"></div></span></label>'+
+ '<div id="ce-list"></div></div>');
+ const list=m.querySelector("#ce-list");
+ function renderList(){
+  list.innerHTML=prefs.map((c,i)=>'<div class="col-item" draggable="false"><button class="iconbtn" data-up="'+i+'" '+(i===0?"disabled":"")+' style="width:30px;height:30px">'+svgi(IC.arrow_up,2)+'</button><span class="cn">'+t(c.l)+'</span><span class="switch"><input type="checkbox" data-t="'+i+'"'+(c.on?" checked":"")+'><div class="tr"></div></span></div>').join("");
+  list.querySelectorAll("[data-t]").forEach(cb=>cb.onchange=()=>{prefs[+cb.dataset.t].on=cb.checked;save()});
+  list.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){[prefs[i-1],prefs[i]]=[prefs[i],prefs[i-1]];save();renderList()}});
+ }
+ m.querySelector("#ce-sub").onchange=e=>{RF.subcols=e.target.checked;save()};
+ m.querySelector("#mx").onclick=()=>{closeModal();if(document.querySelector("#rp-out").innerHTML)generateReportAgain()};
+ function generateReportAgain(){const btn=document.getElementById("rp-go");if(btn)btn.click()}
+ renderList();
+}
+/* ---- export ---- */
+let LAST_PRINT=null;
+function printReport(){
+ if(!LAST_PRINT)capturePrint();
+ if(!LAST_PRINT)return;
+ document.getElementById("print-root").innerHTML=LAST_PRINT;
+ window.print();
+}
+function capturePrint(){
+ const out=document.getElementById("rp-out");if(!out)return;
+ const clone=out.cloneNode(true);
+ clone.querySelectorAll(".row").forEach(r=>{if(r.querySelector("button"))r.remove()});
+ const meta='<div class="pmeta">'+
+  "<div><b>"+t("period")+"</b>"+esc(periodLabel(RF.period))+"</div>"+
+  "<div><b>"+t("scope_entity")+"</b>"+esc(RF.entity?entName(RF.entity):t("report_all_entities"))+"</div>"+
+  (RF.cat?"<div><b>"+t("scope_category")+"</b>"+esc(catName(RF.cat))+"</div>":"")+
+  (RF.zone?"<div><b>"+t("scope_zone")+"</b>"+esc(zoneName(RF.zone))+"</div>":"")+
+  (RF.article?"<div><b>"+t("scope_article")+"</b>"+esc(artName(RF.article))+"</div>":"")+
+  "</div>";
+ const head='<div class="ph"><h1>'+esc(reportTitle())+"</h1><div class='pd'>"+esc(t("app_tagline"))+"</div></div>"+meta;
+ LAST_PRINT='<div class="print-doc">'+head+clone.innerHTML+'<div class="pfoot"><span>'+esc(t("report_generated_on")+" "+fmtDT(new Date()))+'</span><span>Stokio</span></div></div>';
+}
+function exportCSV(){
+ capturePrint();
+ const out=document.getElementById("rp-out");if(!out)return;
+ const tables=out.querySelectorAll("table");
+ let csv=[];
+ tables.forEach(tb=>{
+  tb.querySelectorAll("tr").forEach(tr=>{
+   const cells=[...tr.children].map(td=>'"'+td.textContent.trim().replace(/"/g,'""')+'"');
+   csv.push(cells.join(";"));
+  });
+  csv.push("");
+ });
+ download("stokio-"+RF.rtype+"-"+ymd(new Date())+".csv","\ufeff"+csv.join("\n"),"text/csv");
+ toast(t("export_ok"));
+}
+function shareReportText(){
+ capturePrint();
+ if(!LAST_PRINT){toast(t("nothing_to_share"));return}
+ const tmp=document.createElement("div");tmp.innerHTML=LAST_PRINT;
+ const txt=tmp.textContent.replace(/\s+\n/g,"\n").trim();
+ const range=periodRange(RF.period);
+ if(navigator.share){navigator.share({title:reportTitle(),text:txt}).catch(()=>{})}
+ else openShareSheet(reportTitle(),txt,null);
+}
+function openShareSheet(title,text,pdfDataUrl){
+ const C=S.settings.contacts;
+ const m=openModal('<div class="m-head">'+svgi(IC.share)+esc(title)+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+ '<p class="hint" style="margin:0 0 10px;white-space:pre-wrap;max-height:130px;overflow:auto;background:var(--surface2);padding:10px;border-radius:10px">'+esc(text)+"</p>"+
+ ["telegram","whatsapp","email"].map(pl=>{
+  const list=C[pl]||[];
+  return '<div class="card" style="margin-bottom:9px"><div class="card-h">'+svgi(pl==="telegram"?IC.tg:pl==="whatsapp"?IC.wa:IC.mail)+t("platform_"+pl)+"</div>"+
+  (list.length?'<div class="card-b tight">'+list.map(c=>'<div class="list-item" data-pl="'+pl+'" data-v="'+esc(c.v)+'"><div class="li-main"><div class="li-title">'+esc(c.n)+'</div><div class="li-sub">'+esc(c.v)+'</div></div>'+svgi(IC.send)+"</div>").join("")+"</div>"
+  :'<div class="card-b hint">'+t("no_contacts")+"</div>")+"</div>";
+ }).join("")+
+ '<button class="btn block" id="sh-native">'+svgi(IC.share)+t("share")+" (Système)</button></div>");
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelectorAll("[data-pl]").forEach(el=>el.onclick=()=>{
+  const pl=el.dataset.pl,v=el.dataset.v;
+  if(pl==="whatsapp"){const a=document.createElement("a");a.href="https://wa.me/"+v.replace(/[^0-9]/g,"")+"?text="+encodeURIComponent(text);a.target="_blank";a.click()}
+  else if(pl==="email"){const a=document.createElement("a");a.href="mailto:"+v+"?subject="+encodeURIComponent(title)+"&body="+encodeURIComponent(text);a.click()}
+  else sendTelegramMessage(v,text).then(ok=>toast(ok?t("sent_ok"):t("notify_fail"),ok?"":"err"));
+  if(pl!=="telegram")closeModal();
+ });
+ m.querySelector("#sh-native").onclick=()=>{navigator.share?navigator.share({title,text}).catch(()=>{}):toast(t("nothing_to_share"))};
+}
+
+/* ================= Home ================= */
+async function renderHome(){
+ const v=document.getElementById("view-home");
+ const h=new Date().getHours();
+ const greet=h<12?"morning":h<18?"afternoon":h<22?"evening":"night";
+ const today=new Date();const s0=new Date(today.getFullYear(),today.getMonth(),today.getDate()).getTime();
+ const td=S.movements.filter(m=>new Date(m.ts).getTime()>=s0);
+ const inU=td.filter(m=>m.type==="in").reduce((s,m)=>s+m.items.reduce((x,i)=>x+i.qty,0),0);
+ const outU=td.filter(m=>m.type==="out").reduce((s,m)=>s+m.items.reduce((x,i)=>x+i.qty,0),0);
+ const wd=today.toLocaleDateString(LANG==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ v.innerHTML='<div class="container">'+
+ '<div class="card hero"><div class="hx"><div class="hgreet">'+t(greet)+(S.settings.userName?", "+esc(S.settings.userName):"")+'</div><div class="hname">'+t("app_tagline")+'</div><div class="hdate">'+wd.charAt(0).toUpperCase()+wd.slice(1)+"</div></div>"+
+ '<div class="weather-mini" id="wx-mini"><div class="wt" id="wx-t">—</div><div class="wd" id="wx-d">'+t("wx_unavailable")+"</div></div></div>"+
+ '<div class="statgrid"><div class="stat"><div class="sv acc">'+td.length+'</div><div class="sl">'+t("stat_movements_today")+'</div></div>'+
+ '<div class="stat"><div class="sv in">'+fmtQty(inU)+'</div><div class="sl">'+t("stat_units_in")+'</div></div>'+
+ '<div class="stat"><div class="sv out">'+fmtQty(outU)+'</div><div class="sl">'+t("stat_units_out")+"</div></div></div>"+
+ '<div class="sect-title">'+t("qa_new")+'</div>'+
+ '<div class="qgrid">'+
+ '<button class="qact" data-a="new"><span class="qi" style="background:var(--accent-soft);color:var(--accent)">'+svgi(IC.plus)+'</span><span><span class="qt">'+t("qa_new")+'</span><span class="qd">'+t("qa_new_d")+"</span></span></button>"+
+ '<button class="qact" data-a="scan"><span class="qi" style="background:var(--out-soft);color:var(--out)">'+svgi(IC.scan)+'</span><span><span class="qt">'+t("qa_scan")+'</span><span class="qd">'+t("qa_scan_d")+"</span></span></button>"+
+ '<button class="qact" data-a="report"><span class="qi" style="background:var(--in-soft);color:var(--in)">'+svgi(IC.chart)+'</span><span><span class="qt">'+t("qa_report")+'</span><span class="qd">'+t("qa_report_d")+"</span></span></button>"+
+ '<button class="qact" data-a="stock"><span class="qi" style="background:var(--surface2);color:var(--muted)">'+svgi(IC.box)+'</span><span><span class="qt">'+t("qa_stock")+'</span><span class="qd">'+t("qa_stock_d")+"</span></span></button></div>"+
+ '<div class="sect-title">'+t("recent")+'<div class="spacer"></div><button class="linklike" id="h-all">'+t("see_all")+"</button></div>"+
+ '<div class="card"><div class="card-b tight" id="h-recent"></div></div></div>';
+ v.querySelector("#h-all").onclick=()=>showView("journal");
+ v.querySelectorAll(".qact").forEach(b=>b.onclick=()=>{
+  const a=b.dataset.a;
+  if(a==="new")startMovement();
+  else if(a==="scan")openCamera({mode:"scan",onDone:()=>{}});
+  else if(a==="report"){S.settings.lastFilters=null;save();showView("reports")}
+  else showView("stock");
+ });
+ renderRecent(v.querySelector("#h-recent"),S.movements.slice().sort((a,b)=>new Date(b.ts)-new Date(a.ts)).slice(0,4));
+ const w=await getWeather();
+ const wt=v.querySelector("#wx-t"),wdd=v.querySelector("#wx-d");
+ if(w){wt.textContent=w.temp+"°";wdd.textContent=wxShortLabel(w)}
+ v.querySelector("#wx-mini").onclick=showWeatherScene;
+}
+function showWeatherScene(){
+ const w=WX_CACHE?WX_CACHE.data:null;
+ const m=openModal('<div class="m-head">'+t("weather")+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+ '<div class="wx-scene" id="wxscene"><div><div class="wtemp">'+(w?w.temp+"°C":"—")+'</div><div class="wdesc">'+(w?t(w.descKey):t("wx_unavailable"))+'</div><div class="wzone">'+(w&&w.lat?"GPS "+w.lat+", "+w.lon:"")+"</div></div>"+
+ '<div id="wxanim"></div></div>'+
+ (w?'<p class="hint" style="margin-top:10px">🌙 '+t(moonLabel(w.moon))+" · 📍 "+esc(WX_CACHE.place||"")+"</p>":"")+
+ "</div>");
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelector("#wxanim").innerHTML=weatherAnimHTML(w);
+}
+function renderRecent(el,list){
+ if(!el)return;
+ if(!list.length){el.innerHTML='<div class="empty">'+svgi(IC.list)+'<div class="t">'+t("no_movement_yet")+'</div><div class="hint">'+t("no_movement_d")+"</div></div>";return}
+ el.innerHTML=list.map(m=>movementRow(m)).join("");
+ bindRows(el,openMovementDetail);
+}
+function movementRow(mv,onclick){
+ const firstPhoto=mv.photos&&mv.photos[0];
+ const qty=mv.items.reduce((s,i)=>s+i.qty,0);
+ return '<div class="list-item" data-id="'+mv.id+'">'+
+ '<div class="li-thumb">'+(firstPhoto?'<img src="'+firstPhoto.stampedUrl+'">':svgi(mv.type==="in"?IC.arrow_down:IC.arrow_up))+"</div>"+
+ '<div class="li-main"><div class="li-title">'+esc(entName(mv.fromId))+' '+svgi(IC.chev_r).replace("<svg",'<svg width="12" height="12" style="color:var(--muted)"')+' '+esc(entName(mv.toId))+"</div>"+
+ '<div class="li-sub"><span>'+fmtDT(mv.ts)+'</span><span class="tag '+(mv.type==="in"?"in":"out")+'">'+t(mv.type==="in"?"mv_in":"mv_out")+"</span>"+(mv.zoneId?"<span>📍 "+esc(zoneName(mv.zoneId))+"</span>":"")+"</div></div>"+
+ '<div class="li-end"><b class="pill-num">'+fmtQty(qty)+"</b><span class='hint'>"+mv.items.length+" art.</span></div></div>";
+}
+function bindRows(el,handler){el.querySelectorAll(".list-item").forEach(n=>n.onclick=()=>handler(n.dataset.id))}
+
+/* ================= Journal ================= */
+let JF=null;
+function renderJournal(){
+ if(!JF)JF=Object.assign(defaultRF());
+ const v=document.getElementById("view-journal");
+ v.innerHTML='<div class="container"><div class="sect-title" style="margin-top:6px">'+t("journal_title")+"</div>"+
+ '<div class="filterbar"><div id="jf-period"></div><div class="divider"></div><div id="jf-scopes"></div>'+
+ '<div class="fsummary" id="jf-sum"></div></div><div id="jf-list"></div></div>';
+ periodPickerUI(v.querySelector("#jf-period"),JF.period);
+ v.querySelector("#jf-period").addEventListener("change",renderList);
+ const sc=v.querySelector("#jf-scopes");
+ const entOpts='<option value="">'+t("any_entity")+"</option>"+S.entities.map(e=>'<option value="'+e.id+'"'+(JF.entity===e.id?" selected":"")+">"+esc(e.name)+"</option>").join("");
+ const artOpts='<option value="">'+t("any_article")+"</option>"+S.articles.map(a=>'<option value="'+a.id+'"'+(JF.article===a.id?" selected":"")+">"+esc(a.name)+"</option>").join("");
+ const zoneOpts='<option value="">'+t("any_zone")+"</option>"+S.zones.map(z=>'<option value="'+z.id+'"'+(JF.zone===z.id?" selected":"")+">"+esc(z.name)+"</option>").join("");
+ sc.innerHTML='<div class="row"><div class="field"><label>'+t("scope_entity")+'</label><select class="select" data-f="entity">'+entOpts+"</select></div>"+
+ '<div class="field"><label>'+t("scope_article")+'</label><select class="select" data-f="article">'+artOpts+"</select></div></div>"+
+ '<div class="row"><div class="field"><label>'+t("scope_zone")+'</label><select class="select" data-f="zone">'+zoneOpts+"</select></div>"+
+ '<div class="field"><label>'+t("scope_type")+'</label><select class="select" data-f="mvtype">'+[["both","any_type"],["out","mv_out"],["in","mv_in"]].map(([k,l])=>'<option value="'+k+'"'+(JF.mvtype===k?" selected":"")+">"+t(l)+"</option>").join("")+"</select></div></div>";
+ sc.querySelectorAll("select[data-f]").forEach(s=>s.onchange=()=>{JF[s.dataset.f]=s.value;renderList()});
+ function renderList(){
+  JF.period.mode=v.querySelector("#pp-modes .chip.on")?.dataset.m||JF.period.mode;
+  document.querySelectorAll("#jf-period select[data-k]").forEach(s=>{JF.period[s.dataset.k]=isNaN(Number(s.value))?s.value:Number(s.value)});
+  const range=periodRange(JF.period);
+  let list=movementsIn(range);
+  if(JF.entity)list=list.filter(m=>m.fromId===JF.entity||m.toId===JF.entity);
+  if(JF.mvtype!=="both")list=list.filter(m=>JF.mvtype==="out"?m.fromId===JF.entity:m.toId===JF.entity);
+  if(JF.zone)list=list.filter(m=>m.zoneId===JF.zone);
+  if(JF.article)list=list.filter(m=>m.items.some(i=>i.articleId===JF.article));
+  list=list.slice().reverse();
+  v.querySelector("#jf-sum").innerHTML=svgi(IC.filter)+" <b>"+list.length+"</b> · "+esc(periodLabel(JF.period));
+  const el=v.querySelector("#jf-list");
+  if(!list.length){el.innerHTML='<div class="card"><div class="empty">'+svgi(IC.list)+'<div class="t">'+t("journal_empty")+"</div></div></div>";return}
+  el.innerHTML='<div class="card"><div class="card-b tight">'+list.map(m=>movementRow(m)).join("")+"</div></div>";
+  bindRows(el,openMovementDetail);
+ }
+ renderList();
+}
+function openMovementDetail(id){
+ const mv=S.movements.find(m=>m.id===id);if(!mv)return;
+ const itemsHtml=mv.items.map(i=>{const a=byId(S.articles,i.articleId)||{};return "<tr><td class='l'>"+esc(a.name||"—")+"</td><td class='l sub'>"+esc(a.code||"")+"</td><td>"+fmtQty(i.qty)+"</td><td class='l sub'>"+t(a.unit||"units_piece")+"</td></tr>"}).join("");
+ const m=openModal('<div class="m-head"><span class="tag '+(mv.type==="in"?"in":"out")+'">'+t(mv.type==="in"?"mv_in":"mv_out")+"</span> "+t("detail_title")+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+"</button></div>"+
+ '<div class="m-body">'+
+ '<div class="card" style="box-shadow:none;margin-bottom:10px"><div class="card-b">'+
+ '<div style="font-weight:680;font-size:15px">'+esc(entName(mv.fromId))+" → "+esc(entName(mv.toId))+"</div>"+
+ '<div class="hint" style="margin-top:4px">📅 '+fmtDT(mv.ts)+(mv.zoneId?" · 📍 "+esc(zoneName(mv.zoneId)):"")+"</div>"+
+ (mv.note?'<div class="divider"></div><div class="hint" style="font-style:italic">📝 '+esc(mv.note)+"</div>":"")+"</div></div>"+
+ '<div class="sect-title">'+t("detail_items")+'</div><div class="card"><div class="tbl-wrap" style="border:none"><table class="tbl"><thead><tr><th class="l">'+t("col_article")+'</th><th class="l">'+t("code")+'</th><th>'+t("qty")+'</th><th class="l">'+t("unit")+"</th></tr></thead><tbody>"+itemsHtml+"</tbody></table></div></div>"+
+ (mv.photos&&mv.photos.length?'<div class="sect-title">'+t("detail_photos")+' ('+mv.photos.length+')</div><div style="display:flex;gap:9px;flex-wrap:wrap">'+mv.photos.map(p=>'<img src="'+(p.stampedUrl||p.dataUrl)+'" data-ph="'+p.id+'" style="width:104px;height:104px;object-fit:cover;border-radius:12px;border:1px solid var(--border);cursor:pointer">').join("")+"</div>":"")+
+ '<div class="row" style="margin-top:16px"><button class="btn" id="md-share" style="flex:1">'+svgi(IC.share)+t("detail_share")+'</button><button class="btn danger" id="md-del" style="flex:1">'+svgi(IC.trash)+t("detail_delete")+"</button></div></div>");
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelector("#md-share").onclick=()=>openShareSheet(t("notif_title"),movementText(mv));
+ m.querySelector("#md-del").onclick=()=>confirmBox(t("detail_delete"),t("delete_confirm_d"),()=>{S.movements=S.movements.filter(x=>x.id!==id);clearStockCache();save();closeModal();renderAll()});
+ m.querySelectorAll("[data-ph]").forEach(im=>im.onclick=()=>{
+  const p=mv.photos.find(x=>x.id===im.dataset.ph);
+  const mm=openModal('<div class="m-head">'+t("photo_meta")+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body"><img src="'+(p.stampedUrl||p.dataUrl)+'" style="width:100%;border-radius:12px">'+
+  '<div class="hint" style="margin-top:9px;line-height:1.7">📅 '+fmtDT(p.meta.ts)+(p.meta.code!=null?" · 🌤 "+wdesc(p.meta.code)+" "+p.meta.temp+"°C":"")+(p.meta.gps?" · 📍 "+esc(p.meta.place||p.meta.gps):"")+" · 🌙 "+t(moonLabel(p.meta.moon!=null?p.meta.moon:moonPhase(new Date(p.meta.ts))))+"</div></div>");
+  mm.querySelector("#mx").onclick=closeModal;
+ });
+}
+
+/* ================= Stock ================= */
+let STK={tab:"articles",q:"",cat:""};
+function renderStock(){
+ const v=document.getElementById("view-stock");
+ v.innerHTML='<div class="container"><div class="chips" style="margin-top:6px" id="stk-tabs">'+
+ [["articles",IC.box],["entities",IC.users],["categories",IC.tag],["zones",IC.map_pin]].map(([k,ic])=>'<button class="chip'+(STK.tab===k?" on":"")+'" data-t="'+k+'">'+svgi(ic)+t(k)+"</button>").join("")+"</div>"+
+ '<div style="display:flex;gap:8px;margin:12px 0"><input class="input" id="stk-q" placeholder="'+t("search")+'" value="'+esc(STK.q)+'"><button class="btn soft" id="stk-add" style="flex:none">'+svgi(IC.plus)+"</button></div>"+
+ '<div id="stk-list"></div></div>';
+ v.querySelectorAll("#stk-tabs .chip").forEach(c=>c.onclick=()=>{STK.tab=c.dataset.t;STK.q="";renderStock()});
+ const addBtn=v.querySelector("#stk-add");
+ const addLabels={articles:"new_article",entities:"new_entity",categories:"new_category",zones:"new_zone"};
+ addBtn.innerHTML=svgi(IC.plus)+t(addLabels[STK.tab]);
+ addBtn.onclick=()=>{({articles:()=>editArticle(null),entities:()=>editEntity(null),categories:()=>editCategory(null),zones:()=>editZone(null)})[STK.tab]()};
+ v.querySelector("#stk-q").oninput=e=>{STK.q=e.target.value;renderList()};
+ const listEl=v.querySelector("#stk-list");
+ function renderList(){
+  const q=STK.q.toLowerCase();
+  if(STK.tab==="articles"){
+   const arts=S.articles.filter(a=>(!STK.cat||a.categoryId===STK.cat)&&(!q||a.name.toLowerCase().includes(q)||(a.code||"").toLowerCase().includes(q)));
+   listEl.innerHTML='<div class="card"><div class="card-b tight">'+(arts.map(a=>'<div class="list-item" data-id="'+a.id+'"><div class="li-thumb">'+svgi(IC.box)+'</div><div class="li-main"><div class="li-title">'+esc(a.name)+'</div><div class="li-sub"><span>'+esc(a.code||"")+'</span><span>'+t(a.unit||"units_piece")+"</span>"+(a.categoryId?"<span>"+esc(catName(a.categoryId))+"</span>":"")+"</div></div></div>").join("")||'<div class="empty">'+svgi(IC.box)+'<div class="t">'+t("new_article")+'</div><div class="hint">'+t("qa_stock_d")+"</div></div>")+"</div></div>";
+   bindRows(listEl,openArticleDetail);
+  }else if(STK.tab==="entities"){
+   const es=S.entities.filter(e=>!q||e.name.toLowerCase().includes(q));
+   listEl.innerHTML='<div class="card"><div class="card-b tight">'+(es.map(e=>'<div class="list-item" data-id="'+e.id+'"><div class="avatar" style="background:'+avatarColor(e.name)+'">'+initials(e.name)+'</div><div class="li-main"><div class="li-title">'+esc(e.name)+'</div><div class="li-sub">'+esc(e.note||"")+'</div></div><button class="iconbtn" data-edit>'+svgi(IC.edit)+'</button></div>').join("")||'<div class="empty">'+svgi(IC.users)+"</div>")+"</div></div>";
+   bindRows(listEl,id=>editEntity(id));
+   listEl.querySelectorAll("[data-edit]").forEach(b=>b.onclick=e=>{e.stopPropagation();editEntity(b.closest(".list-item").dataset.id)});
+  }else if(STK.tab==="categories"){
+   const cs=S.categories.filter(c=>!q||c.name.toLowerCase().includes(q));
+   listEl.innerHTML='<div class="card"><div class="card-b tight">'+(cs.map(c=>'<div class="list-item" data-id="'+c.id+'"><div class="li-thumb">'+svgi(IC.tag)+'</div><div class="li-main"><div class="li-title">'+esc(c.name)+'</div><div class="li-sub">'+S.articles.filter(a=>a.categoryId===c.id).length+" "+t("articles").toLowerCase()+'</div></div><button class="iconbtn" data-edit>'+svgi(IC.edit)+"</button></div>").join("")||"")+"</div></div>";
+   bindRows(listEl,id=>editCategory(id));
+   listEl.querySelectorAll("[data-edit]").forEach(b=>b.onclick=e=>{e.stopPropagation();editCategory(b.closest(".list-item").dataset.id)});
+  }else{
+   const zs=S.zones.filter(z=>!q||z.name.toLowerCase().includes(q));
+   listEl.innerHTML='<div class="card"><div class="card-b tight">'+(zs.map(z=>'<div class="list-item" data-id="'+z.id+'"><div class="li-thumb">'+svgi(IC.map_pin)+'</div><div class="li-main"><div class="li-title">'+esc(z.name)+'</div><div class="li-sub">'+esc(z.entityId?entName(z.entityId):t("none"))+'</div></div><button class="iconbtn" data-edit>'+svgi(IC.edit)+"</button></div>").join("")||"")+"</div></div>";
+   bindRows(listEl,id=>editZone(id));
+   listEl.querySelectorAll("[data-edit]").forEach(b=>b.onclick=e=>{e.stopPropagation();editZone(b.closest(".list-item").dataset.id)});
+  }
+ }
+ renderList();
+}
+function openArticleDetail(id){
+ const a=byId(S.articles,id);if(!a)return;
+ clearStockCache();
+ const rows=S.entities.map(e=>({e,q:stockOf(e.id,a.id,null)})).filter(r=>r.q!==0);
+ const stockHtml=rows.length?"<table class='tbl'><thead><tr><th class='l'>"+t("scope_entity")+"</th><th>"+t("stock")+"</th></tr></thead><tbody>"+rows.map(r=>"<tr><td class='l'>"+esc(r.e.name)+"</td><td><b>"+fmtQty(r.q)+"</b> "+t(a.unit||"units_piece")+"</td></tr>").join("")+"</tbody></table>":'<div class="hint">'+t("no_stock")+"</div>";
+ const m=openModal('<div class="m-head">'+esc(a.name)+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+"</button></div>"+
+ '<div class="m-body">'+
+ '<div class="hint" style="margin-bottom:10px">'+esc(a.code||"")+" · "+t(a.unit||"units_piece")+(a.categoryId?" · "+esc(catName(a.categoryId)):"")+"</div>"+
+ '<div class="sect-title" style="margin-top:0">'+t("stock_by_entity")+'</div><div class="card"><div class="card-b">'+stockHtml+"</div></div>"+
+ '<div class="row" style="margin-top:16px"><button class="btn" id="ad-edit" style="flex:1">'+svgi(IC.edit)+t("edit")+'</button><button class="btn" id="ad-hist" style="flex:1">'+svgi(IC.list)+t("journal")+'</button><button class="btn danger" id="ad-del" style="flex:1">'+svgi(IC.trash)+"</button></div></div>");
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelector("#ad-edit").onclick=()=>editArticle(id);
+ m.querySelector("#ad-del").onclick=()=>delArticle(id);
+ m.querySelector("#ad-hist").onclick=()=>{JF=Object.assign(defaultRF(),{article:id,period:{mode:"year",year:new Date().getFullYear()}});closeModal();showView("journal")};
+}
+
+/* ================= Settings + Telegram ================= */
+function renderSettings(){
+ const v=document.getElementById("view-settings");
+ const tg=S.settings.tg;
+ v.innerHTML='<div class="container">'+
+ '<div class="sect-title" style="margin-top:6px">'+t("s_general")+'</div>'+
+ '<div class="card"><div class="card-b">'+
+ '<div class="field"><label>'+t("s_language")+'</label><div class="chips"><button class="chip'+(LANG==="fr"?" on":"")+'" data-lang="fr">🇫🇷 Français</button><button class="chip'+(LANG==="en"?" on":"")+'" data-lang="en">🇬🇧 English</button></div></div>'+
+ '<div class="field"><label>'+t("s_theme_l")+'</label><div class="chips"><button class="chip'+((S.settings.theme||"dark")==="dark"?" on":"")+'" data-th="dark">🌙 '+t("dark")+'</button><button class="chip'+(S.settings.theme==="light"?" on":"")+'" data-th="light">☀️ '+t("light")+"</button></div></div>"+
+ '<div class="field"><label>'+t("name")+' ('+t("detail_giver").toLowerCase()+')</label><input class="input" id="st-name" value="'+esc(S.settings.userName||"")+'"></div></div></div>'+
+ '<div class="sect-title">'+t("s_camera")+'</div>'+
+ '<div class="card"><div class="card-b">'+
+ '<label class="list-item" style="border:none;padding:6px 0"><span class="cn">'+t("s_stamp")+'</span><span class="switch"><input type="checkbox" id="st-stamp"'+(S.settings.stamp?" checked":"")+'><div class="tr"></div></span></label>'+
+ '<label class="list-item" style="border:none;padding:6px 0"><span class="cn">'+t("s_scan_def")+'</span><span class="switch"><input type="checkbox" id="st-scan"'+(S.settings.scanDefault?" checked":"")+'><div class="tr"></div></span></label>'+
+ '<label class="list-item" style="border:none;padding:6px 0"><span class="cn">'+t("s_weather_src")+'</span><span class="switch"><input type="checkbox" id="st-wx"'+(S.settings.weatherAuto?" checked":"")+'><div class="tr"></div></span></label>'+
+ "</div></div>"+
+ '<div class="sect-title">'+t("s_telegram")+' <span class="syncdot '+(tg.token&&tg.chatId?"ok":"warn")+'"></span></div>'+
+ '<div class="card"><div class="card-b"><p class="hint" style="margin:0 0 12px">'+t("s_tg_d")+"</p><details><summary class='hint' style='cursor:pointer;font-weight:640'>ℹ️ "+t("s_tg_guide")+"</summary></details>"+
+ '<div class="field" style="margin-top:12px"><label>'+t("s_tg_token")+'</label><input class="input" id="tg-token" type="password" value="'+esc(tg.token)+'" placeholder="123456:ABC-DEF…"></div>'+
+ '<div class="row"><div class="field"><label>'+t("s_tg_chat")+'</label><input class="input" id="tg-chat" value="'+esc(tg.chatId)+'" placeholder="-100…"></div>'+
+ '<div class="field" style="max-width:150px"><label>&nbsp;</label><button class="btn block" id="tg-detect">'+svgi(IC.search)+t("s_tg_detect")+"</button></div></div>"+
+ '<div class="field"><label>'+t("s_tg_channel_name")+'</label><input class="input" id="tg-name" value="'+esc(tg.channelName)+'" placeholder="📦 Mon stock"></div>'+
+ '<div class="row"><button class="btn primary" id="tg-save" style="flex:1">'+t("s_tg_save")+'</button><button class="btn" id="tg-rename" style="flex:1">'+t("s_tg_rename")+"</button></div>"+
+ '<div class="divider"></div>'+
+ '<div class="row"><button class="btn soft" id="tg-backup" style="flex:1">'+svgi(IC.cloud)+t("s_tg_backup")+'</button><button class="btn" id="tg-restore" style="flex:1">'+svgi(IC.dl)+t("s_tg_restore")+"</button></div>"+
+ '<p class="hint" style="margin:10px 0 0">'+t("s_tg_last")+" : <b>"+(tg.lastBackup?fmtDT(tg.lastBackup):t("s_tg_never"))+"</b></p></div></div>"+
+ '<div class="sect-title">'+t("s_contacts")+'</div>'+
+ '<div class="card"><div class="card-b"><p class="hint" style="margin:0 0 10px">'+t("s_contacts_d")+"</p>"+
+ ["telegram","whatsapp","email"].map(pl=>'<div class="list-item" data-ct="'+pl+'"><div class="li-thumb">'+svgi(pl==="telegram"?IC.tg:pl==="whatsapp"?IC.wa:IC.mail)+'</div><div class="li-main"><div class="li-title">'+t("platform_"+pl)+'</div><div class="li-sub">'+(S.settings.contacts[pl]||[]).length+" "+t("nav_journal").toLowerCase()+'</div></div>'+svgi(IC.chev_r)+"</div>").join("")+
+ "</div></div>"+
+ '<div class="sect-title">'+t("s_data")+'</div>'+
+ '<div class="card"><div class="card-b"><div class="row">'+
+ '<button class="btn" id="st-exp" style="flex:1">'+svgi(IC.dl)+t("s_export_json")+'</button><button class="btn" id="st-imp" style="flex:1">'+svgi(IC.up)+t("s_import_json")+"</button></div>"+
+ '<div class="divider"></div><button class="btn danger block" id="st-wipe">'+svgi(IC.trash)+t("s_wipe")+"</button></div></div>"+
+ '<div class="sect-title">'+t("s_about")+'</div><div class="card"><div class="card-b hint">'+t("s_about_d")+"</div></div></div>";
+ v.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
+ v.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.th;save();applyTheme();renderSettings()});
+ v.querySelector("#st-name").onchange=e=>{S.settings.userName=e.target.value.trim();save()};
+ v.querySelector("#st-stamp").onchange=e=>{S.settings.stamp=e.target.checked;save()};
+ v.querySelector("#st-scan").onchange=e=>{S.settings.scanDefault=e.target.checked;save()};
+ v.querySelector("#st-wx").onchange=e=>{S.settings.weatherAuto=e.target.checked;save()};
+ v.querySelector("#tg-detect").onclick=detectTgChats;
+ v.querySelector("#tg-save").onclick=()=>{
+  S.settings.tg.token=v.querySelector("#tg-token").value.trim();
+  S.settings.tg.chatId=v.querySelector("#tg-chat").value.trim();
+  S.settings.tg.channelName=v.querySelector("#tg-name").value.trim();
+  save();toast(t("s_tg_ok"));renderSettings();
+ };
+ v.querySelector("#tg-rename").onclick=async()=>{
+  const name=v.querySelector("#tg-name").value.trim();if(!name||!tg.token||!tg.chatId)return;
+  try{const r=await fetch("https://api.telegram.org/bot"+tg.token+"/setChatTitle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:tg.chatId,title:name})});
+   const j=await r.json();toast(j.ok?t("s_tg_ok"):t("notify_fail"),j.ok?"":"err")}catch(e){toast(t("notify_fail"),"err")}
+ };
+ v.querySelector("#tg-backup").onclick=telegramBackup;
+ v.querySelector("#tg-restore").onclick=telegramRestoreFlow;
+ v.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>contactsManager(b.dataset.ct));
+ v.querySelector("#st-exp").onclick=()=>{download("stokio-"+ymd(new Date())+".json",JSON.stringify(S,null,1),"application/json");toast(t("export_ok"))};
+ v.querySelector("#st-imp").onclick=()=>document.getElementById("import-input").click();
+ v.querySelector("#st-wipe").onclick=()=>confirmBox(t("s_wipe"),t("s_wipe_confirm"),()=>{localStorage.removeItem(LS_KEY);S=defaultState();save();renderAll();toast(t("s_wipe")+" ✓")});
+}
+function contactsManager(pl){
+ const list=S.settings.contacts[pl]||[];
+ const m=openModal('<div class="m-head">'+t("platform_"+pl)+' — '+t("s_contacts")+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+ '<div class="card" style="box-shadow:none"><div class="card-b tight">'+(list.map((c,i)=>'<div class="list-item"><div class="li-main"><div class="li-title">'+esc(c.n)+'</div><div class="li-sub">'+esc(c.v)+'</div></div><button class="iconbtn" data-del="'+i+'">'+svgi(IC.trash)+"</button></div>").join("")||'<div class="empty hint">'+t("no_contacts")+"</div>")+"</div></div>"+
+ '<button class="btn primary block" id="ct-add" style="margin-top:12px">'+svgi(IC.plus)+t("add_contact")+"</button></div>");
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelector("#ct-add").onclick=()=>addContactModal(pl,()=>{closeModal();contactsManager(pl)});
+ m.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{S.settings.contacts[pl].splice(+b.dataset.del,1);save();closeModal();contactsManager(pl)});
+}
+async function detectTgChats(){
+ const token=document.getElementById("tg-token").value.trim();
+ if(!token){toast(t("s_tg_token"),"err");return}
+ try{
+  const r=await fetch("https://api.telegram.org/bot"+token+"/getUpdates");const j=await r.json();
+  const chats=new Map();
+  (j.result||[]).forEach(u=>{[u.message,u.channel_post,u.my_chat_member,u.edited_message].forEach(x=>{if(x&&x.chat)chats.set(x.chat.id,x.chat)})});
+  if(!chats.size){toast(t("s_tg_no_chats"),"err");return}
+  const m=openModal('<div class="m-head">'+t("s_tg_pick")+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body"><div class="card" style="box-shadow:none"><div class="card-b tight">'+
+  [...chats.values()].map(c=>'<div class="list-item" data-id="'+c.id+'" data-title="'+esc(c.title||c.username||c.first_name||c.id)+'"><div class="li-thumb">'+svgi(c.type==="channel"?IC.tg:c.type==="group"||c.type==="supergroup"?IC.users:IC.send)+'</div><div class="li-main"><div class="li-title">'+esc(c.title||c.username||c.first_name||c.id)+'</div><div class="li-sub">'+esc(c.type)+" · "+esc(String(c.id))+"</div></div></div>").join("")+"</div></div></div>");
+  m.querySelector("#mx").onclick=closeModal;
+  m.querySelectorAll("[data-id]").forEach(el=>el.onclick=()=>{
+   document.getElementById("tg-chat").value=el.dataset.id;
+   document.getElementById("tg-name").value=el.dataset.title;
+   closeModal();toast(t("s_tg_ok"));
+  });
+ }catch(e){toast(t("notify_fail"),"err")}
+}
+async function telegramBackup(){
+ const tg=S.settings.tg;
+ if(!tg.token||!tg.chatId){toast(t("s_tg_token"),"err");return}
+ toast(t("s_tg_sending"));
+ try{
+  tg.lastRev=(tg.lastRev||0)+1;
+  const json=JSON.stringify(S);
+  const fd=new FormData();
+  fd.append("chat_id",tg.chatId);
+  fd.append("caption","📦 Stokio backup rev "+tg.lastRev+" — "+fmtDT(new Date()));
+  const blob=new Blob([json],{type:"application/json"});
+  fd.append("document",blob,"stokio-backup.json");
+  const r=await fetch("https://api.telegram.org/bot"+tg.token+"/sendDocument",{method:"POST",body:fd});
+  const j=await r.json();
+  if(j.ok){tg.lastBackup=new Date().toISOString();save();renderSettings();toast(t("s_tg_ok"))}
+  else toast((j.description||"")+"","err");
+ }catch(e){toast(t("notify_fail"),"err")}
+}
+async function telegramRestoreFlow(){
+ const tg=S.settings.tg;
+ if(!tg.token){toast(t("s_tg_token"),"err");return}
+ const m=openModal('<div class="m-head">'+t("s_tg_restore")+'<div class="spacer"></div><button class="iconbtn" id="mx">'+svgi(IC.x)+'</button></div><div class="m-body">'+
+ '<p class="hint" style="margin:0 0 12px">'+t("s_tg_restore_guide")+"</p>"+
+ '<button class="btn primary block" id="rs-go">'+svgi(IC.search)+t("s_tg_search")+'</button><div id="rs-out" style="margin-top:12px"></div></div>');
+ m.querySelector("#mx").onclick=closeModal;
+ m.querySelector("#rs-go").onclick=async()=>{
+  try{
+   const r=await fetch("https://api.telegram.org/bot"+tg.token+"/getUpdates?allowed_updates=[\"message\",\"channel_post\"]");
+   const j=await r.json();
+   const msgs=(j.result||[]).map(u=>u.message||u.channel_post).filter(Boolean);
+   const docMsg=msgs.reverse().find(x=>x.document&&/json/i.test(x.document.mime_type||"")&&(!x.caption||/stokio/i.test(x.caption)));
+   if(!docMsg){m.querySelector("#rs-out").innerHTML='<div class="hint">⚠️ '+t("s_tg_none_found")+"</div>";return}
+   const f=await fetch("https://api.telegram.org/bot"+tg.token+"/getFile?file_id="+docMsg.document.file_id);
+   const fj=await f.json();
+   const dl=await fetch("https://api.telegram.org/file/bot"+tg.token+"/"+fj.result.file_path);
+   const data=JSON.parse(await dl.text());
+   m.querySelector("#rs-out").innerHTML='<div class="hint">✓ '+fmtDT(data.movements&&data.movements.length?data.movements[data.movements.length-1].ts:new Date())+" — "+(data.movements||[]).length+" "+t("movements").toLowerCase()+'</div><div class="row" style="margin-top:10px"><button class="btn" id="rs-merge" style="flex:1">'+t("s_tg_merge")+'</button><button class="btn primary" id="rs-rep" style="flex:1">'+t("s_tg_replace")+"</button></div>";
+   m.querySelector("#rs-rep").onclick=()=>{applyRestore(data,false);closeModal()};
+   m.querySelector("#rs-merge").onclick=()=>{applyRestore(data,true);closeModal()};
+  }catch(e){m.querySelector("#rs-out").innerHTML='<div class="hint">⚠️ '+t("s_tg_none_found")+"</div>"}
+ };
+}
+function applyRestore(data,merge){
+ const base=defaultState();
+ const incoming=Object.assign(base,data);
+ if(merge){
+  const ids=new Set(S.movements.map(m=>m.id));
+  (incoming.movements||[]).forEach(m=>{if(!ids.has(m.id))S.movements.push(m)});
+  ["entities","categories","zones","articles"].forEach(k=>{
+   const have=new Set(S[k].map(x=>x.id));
+   (incoming[k]||[]).forEach(x=>{if(!have.has(x.id))S[k].push(x)});
+  });
+ }else{
+  S.movements=incoming.movements||[];
+  S.entities=incoming.entities||[];
+  S.categories=incoming.categories||[];
+  S.zones=incoming.zones||[];
+  S.articles=incoming.articles||[];
+ }
+ clearStockCache();save();renderAll();toast(t("s_tg_restored"));
+}
+
+/* ================= Init ================= */
+(function init(){
+ const bg=document.createElement("div");bg.id="modal-bg";bg.className="modal-bg";bg.onclick=e=>{if(e.target===bg)closeModal()};
+ document.body.appendChild(bg);
+ document.getElementById("fab").onclick=()=>startMovement();
+ document.getElementById("btn-theme").onclick=toggleTheme;
+ document.getElementById("btn-lang").onclick=toggleLang;
+ document.getElementById("btn-settings").onclick=()=>showView("settings");
+ document.getElementById("import-input").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const fr=new FileReader();
+  fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!d.movements)throw 0;confirmBox(t("import"),t("import_confirm"),()=>{applyRestore(d,false);toast(t("import_ok"))})}catch(err){toast(t("bad_file"),"err")}};
+  fr.readAsText(f);e.target.value="";
+ };
+ LANG=S.settings.lang||((navigator.language||"fr").startsWith("en")?"en":"fr");
+ S.settings.lang=LANG;
+ document.documentElement.lang=LANG;
+ document.getElementById("langbadge").textContent=LANG.toUpperCase();
+ applyTheme();renderNav();showView("home");
+})();
+
+
+</script>
+</body>
+</html>
